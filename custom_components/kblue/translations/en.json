@@ -1,0 +1,64 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kblue ETHome",
+        "description": "Import the project (cns02.dat) so the integration knows your lights, shutters and sensors.",
+        "menu_options": {"ftp": "Download it from the webserver (FTP)", "upload": "Upload the cns02.dat file"}
+      },
+      "reconfigure": {
+        "title": "Re-sync the project",
+        "description": "Use this after changing the programming in ETHstudio. Names you set are kept.",
+        "menu_options": {"ftp": "Download it from the webserver (FTP)", "upload": "Upload the cns02.dat file"}
+      },
+      "ftp": {
+        "title": "Webserver (ETH-WEB)",
+        "description": "Only used now to read the project file; commands go straight to the masters.",
+        "data": {"host": "Webserver address", "username": "User (optional)", "password": "Password (optional)", "path": "File path"}
+      },
+      "upload": {
+        "title": "Project file",
+        "description": "Select Designer/Default/resource/cns02.dat from your ETHstudio project.",
+        "data": {"file": "cns02.dat"}
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot read the file from the webserver.",
+      "not_a_project": "This is not a valid Kblue project file (cns02.dat).",
+      "no_masters": "No master found in the project.",
+      "no_objects": "No supported objects found in the project."
+    },
+    "abort": {
+      "already_configured": "This project is already configured.",
+      "different_project": "The new project has different masters. Add it as a new entry.",
+      "reconfigure_successful": "Project updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {"title": "Kblue options", "menu_options": {"objects": "Rename objects / change type", "settings": "General settings"}},
+      "settings": {
+        "title": "General settings",
+        "data": {"travel_time": "Default shutter travel time (s)", "pretty_names": "Split names (LuceCamera5 → Luce Camera 5)", "feedback_timeout": "Feedback timeout (s)", "udp_port": "UDP listening port"},
+        "data_description": {"feedback_timeout": "Without master broadcasts for this time, states are only assumed.", "udp_port": "Master broadcasts use 9000. Change only if you relay them."}
+      },
+      "objects": {"title": "Objects", "description": "Pick an object to rename. ✎ marks renamed ones.", "data": {"object": "Object"}},
+      "edit": {
+        "title": "Edit object",
+        "description": "Project name: {original} · master {master} · command VW{command}. Leave the name empty to restore the project name.",
+        "data": {"name": "Name", "platform": "Type", "travel_time": "Travel time (s)"}
+      }
+    }
+  },
+  "selector": {"platform": {"options": {"light": "Light", "switch": "Switch"}}},
+  "issues": {
+    "project_changed": {
+      "title": "Kblue project changed ({master})",
+      "description": "Master {master} ({ip}) reports a different project than the one imported. Re-sync it from the integration menu ⋮ → Reconfigure."
+    }
+  },
+  "exceptions": {
+    "command_failed": {"message": "Command to master {master} failed: {error}"},
+    "listen_failed": {"message": "Cannot listen for master broadcasts: {error}"}
+  }
+}

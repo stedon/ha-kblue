@@ -1,0 +1,13 @@
+{
+  "domain": "kblue",
+  "name": "Kblue ETHome",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["file_upload"],
+  "documentation": "https://github.com/stedon/ha-kblue",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/stedon/ha-kblue/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

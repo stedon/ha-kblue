@@ -1,0 +1,64 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kblue ETHome",
+        "description": "Importa il progetto (cns02.dat) cosi' l'integrazione conosce luci, scuri e sensori.",
+        "menu_options": {"ftp": "Scaricalo dal webserver (FTP)", "upload": "Carica il file cns02.dat"}
+      },
+      "reconfigure": {
+        "title": "Risincronizza il progetto",
+        "description": "Da usare dopo aver modificato la programmazione in ETHstudio. I nomi che hai impostato restano.",
+        "menu_options": {"ftp": "Scaricalo dal webserver (FTP)", "upload": "Carica il file cns02.dat"}
+      },
+      "ftp": {
+        "title": "Webserver (ETH-WEB)",
+        "description": "Serve solo ora per leggere il file di progetto; i comandi vanno direttamente ai master.",
+        "data": {"host": "Indirizzo del webserver", "username": "Utente (facoltativo)", "password": "Password (facoltativa)", "path": "Percorso del file"}
+      },
+      "upload": {
+        "title": "File di progetto",
+        "description": "Seleziona Designer/Default/resource/cns02.dat del progetto ETHstudio.",
+        "data": {"file": "cns02.dat"}
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile leggere il file dal webserver.",
+      "not_a_project": "Non e' un file di progetto Kblue valido (cns02.dat).",
+      "no_masters": "Nessun master trovato nel progetto.",
+      "no_objects": "Nessun oggetto supportato nel progetto."
+    },
+    "abort": {
+      "already_configured": "Questo progetto e' gia' configurato.",
+      "different_project": "Il nuovo progetto ha master diversi. Aggiungilo come nuova voce.",
+      "reconfigure_successful": "Progetto aggiornato."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {"title": "Opzioni Kblue", "menu_options": {"objects": "Rinomina oggetti / cambia tipo", "settings": "Impostazioni generali"}},
+      "settings": {
+        "title": "Impostazioni generali",
+        "data": {"travel_time": "Tempo di corsa scuri predefinito (s)", "pretty_names": "Separa i nomi (LuceCamera5 → Luce Camera 5)", "feedback_timeout": "Timeout ritorno stato (s)", "udp_port": "Porta UDP di ascolto"},
+        "data_description": {"feedback_timeout": "Senza broadcast dai master per questo tempo, gli stati sono solo assunti.", "udp_port": "I master trasmettono sulla 9000. Cambiala solo se usi un relay."}
+      },
+      "objects": {"title": "Oggetti", "description": "Scegli un oggetto da rinominare. ✎ indica quelli rinominati.", "data": {"object": "Oggetto"}},
+      "edit": {
+        "title": "Modifica oggetto",
+        "description": "Nome nel progetto: {original} · master {master} · comando VW{command}. Lascia il nome vuoto per ripristinare quello del progetto.",
+        "data": {"name": "Nome", "platform": "Tipo", "travel_time": "Tempo di corsa (s)"}
+      }
+    }
+  },
+  "selector": {"platform": {"options": {"light": "Luce", "switch": "Interruttore"}}},
+  "issues": {
+    "project_changed": {
+      "title": "Progetto Kblue cambiato ({master})",
+      "description": "Il master {master} ({ip}) segnala un progetto diverso da quello importato. Risincronizzalo dal menu dell'integrazione ⋮ → Riconfigura."
+    }
+  },
+  "exceptions": {
+    "command_failed": {"message": "Comando al master {master} non riuscito: {error}"},
+    "listen_failed": {"message": "Impossibile ascoltare i broadcast dei master: {error}"}
+  }
+}
