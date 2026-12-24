@@ -32,6 +32,11 @@ async def async_get_config_entry_diagnostics(
             for m in project.masters
         ],
         "objects": len(project.objects),
+        # Ultimo evento per ogni indice collegato a un'entita' (quanto e' "vecchio")
+        "last_events": [
+            {"master": m, "idx": i, "kind": k, "value": v, "age_s": round(__import__("time").monotonic() - t), "count": n}
+            for (m, i), (k, v, t, n) in sorted(hub.last_event.items())
+        ],
         # Indici ricevuti ma non collegati ad alcuna entita' (nuovi oggetti?)
         "unmapped_events": [
             {"master": m, "kind": k, "idx": i, "count": c}

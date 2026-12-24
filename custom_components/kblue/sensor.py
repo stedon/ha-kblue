@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from dataclasses import dataclass
 
 from homeassistant.components.sensor import (
@@ -33,6 +35,8 @@ class QuantitySpec:
     state_class: SensorStateClass
     precision: int
 
+
+_LOGGER = logging.getLogger(__name__)
 
 QUANTITIES = {
     "power": QuantitySpec("Potenza", SensorDeviceClass.POWER, UnitOfPower.WATT, 1,
@@ -109,6 +113,23 @@ class KblueTemperature(KblueSensor):
         # Accetta solo i float: alcuni indici trasportano interi non di temperatura.
         if isinstance(value, float):
             super()._handle_value(value)
+        else:
+            _LOGGER.warning(
+                "%s: valore non float (%r) su indice %s ignorato", self.name, value, self._idx
+            )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, float | int | None]:
+        """Diagnostica: quando e come il master ha trasmesso l'ultimo valore."""
+        last = self._hub.last_event.get((self._master, self._idx))
+        if last is None:
+            return {"kblue_index": self._idx, "last_update_s_ago": None, "events_received": 0}
+        return {
+            "kblue_index": self._idx,
+            "last_kind": last[0],
+            "last_update_s_ago": round(time.monotonic() - last[2]),
+            "events_received": last[3],
+        }
 
 
 async def async_setup_entry(

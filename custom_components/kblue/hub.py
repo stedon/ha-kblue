@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -32,6 +33,9 @@ from .protocol import (
 )
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 class KblueHub:
     """Stato condiviso di tutti i master di un progetto."""
 
@@ -44,6 +48,8 @@ class KblueHub:
         self.last_seen: dict[str, float] = {}
         self.versions: dict[str, str] = {}
         self.unmapped: Counter[tuple[str, int, int]] = Counter()
+        # ultimo evento per indice: (tipo, valore, istante monotonic, n. eventi)
+        self.last_event: dict[tuple[str, int], tuple[int, float | int, float, int]] = {}
         self._known = {m.ip for m in project.masters}
         self._mapped: set[tuple[str, int]] = set()
         self._value_cbs: dict[tuple[str, int], list[Callable[[float | int], None]]] = {}
@@ -127,6 +133,9 @@ class KblueHub:
             self._touch(ev.master)
             key = (ev.master, ev.idx)
             self.values[key] = ev.value
+            prev = self.last_event.get(key)
+            self.last_event[key] = (ev.kind, ev.value, time.monotonic(), (prev[3] if prev else 0) + 1)
+            _LOGGER.debug("evento %s idx=%s tipo=%s valore=%s", ev.master, ev.idx, ev.kind, ev.value)
             if key not in self._mapped:
                 self.unmapped[(ev.master, ev.kind, ev.idx)] += 1
             for cb in list(self._value_cbs.get(key, [])):

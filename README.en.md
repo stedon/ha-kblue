@@ -1,0 +1,61 @@
+<div align="center">
+
+# Kblue ETHome for Home Assistant
+
+**Control your Kblue home-automation system straight from the masters, bypassing the ETH-WEB webserver.**
+
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5) ![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-green) ![Version](https://img.shields.io/badge/version-0.1.1-blue)
+
+English · [Italiano](README.md)
+
+</div>
+
+> ⚠️ **Unofficial project**, not affiliated with Kblue srl. The protocol was reverse-engineered from network captures of a real installation. Use at your own risk and keep the masters on a protected network.
+
+## Why
+The ETH-WEB webserver is a single point of failure with extra latency and no native Home Assistant support. This integration talks **directly to the ETH-MY88 masters**: local, push-based, no cloud.
+
+## Features
+| Function | Entity | Status |
+|---|---|---|
+| Lights | `light` | ✅ verified |
+| Other relays | `switch` | ✅ |
+| Shutters | `cover` (open/close/stop) | ✅ verified, no position* |
+| 3-phase meter: voltage, current, power | `sensor` | ✅ |
+| Energy (kWh) | `sensor` | 🧪 disabled by default |
+| Thermoregulator temperatures | `sensor` | ✅ read-only |
+| Thermostats (`climate`) | — | 🛠 v2 |
+
+\* The master only pulses the motor relay for 1 s, so no position is available; state is inferred from a configurable travel time.
+
+## Install
+HACS → ⋮ → *Custom repositories* → this repo, category *Integration* → install → restart. Or copy `custom_components/kblue` into `config/custom_components/`. Then *Settings → Devices & services → Add → Kblue ETHome*.
+
+## Setup: one file
+The integration reads **`cns02.dat`** (`Designer/Default/resource/` in your ETHstudio project): the compiled project the Designer uploads to the webserver (masters, objects, command variables and state indices). Upload it, or download it via FTP from the webserver (default path `/resource/cns02.dat`, to be confirmed). No manual mapping; `obc01.dat`/`etp01.dat` are not needed.
+
+> 🔒 `cns02.dat` may contain credentials (e.g. MQTT). Never post it publicly.
+
+**Project changed?** Recompile in ETHstudio → integration ⋮ → **Reconfigure** → upload the new file. Entities are keyed on the project's object id, so **names, areas, entity ids and history are preserved**.
+
+## Names
+Default names come from the project (`LuceCamera5` → *Luce Camera 5*). *Options → Rename objects* sets a name, type (light/switch) and shutter travel time; empty name restores the project one. Entity names, entity ids and areas can also be edited in the normal HA UI and survive updates.
+
+## Updating the integration
+Replace the files (or update via HACS) and restart. **Do not remove and re-add** the integration: entity identifiers are stable, so names, areas, dashboards and history are kept. Any future change to identifiers will ship with an automatic migration noted in the [changelog](CHANGELOG.md).
+
+## Live state across VLANs
+Masters announce state by **UDP broadcast on port 9000**, which does not cross VLANs. Without it, commands still work but state is *assumed*. Fix it with either a **VLAN interface on Home Assistant OS** or a **UDP broadcast relay** on your router (the master is identified from the payload, so source-IP rewriting is fine).
+
+## Protocol in brief
+* Commands: TCP `master:11000`, `VW<n>=<v>`, ACK `0x06`. Lights `0/1`; shutters `1` close, `2` open, `3` stop.
+* State: UDP broadcast `:9000`, 7-byte records `[type][index LE16][value LE32]`, on change, plus a heartbeat with firmware and project CRC.
+
+## Troubleshooting
+A stuck temperature: check the sensor attributes (`last_update_s_ago`, `events_received`) and enable `debug` logging for `custom_components.kblue`. Different project? Download the integration **diagnostics**: it lists UDP events not mapped to any entity.
+
+## Roadmap
+Thermostats (`climate`), real energy counters, periodic state read, separate PyPI protocol library, dimmers/RGB/scenes.
+
+## Contributing
+Different installation? Share the diagnostics, your module models and a capture (ports 9000/11000) of known actions, without credentials.
