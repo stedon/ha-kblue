@@ -39,8 +39,8 @@
       "init": {"title": "Opzioni Kblue", "menu_options": {"objects": "Rinomina oggetti / cambia tipo", "settings": "Impostazioni generali"}},
       "settings": {
         "title": "Impostazioni generali",
-        "data": {"travel_time": "Tempo di corsa scuri predefinito (s)", "pretty_names": "Separa i nomi (LuceCamera5 → Luce Camera 5)", "feedback_timeout": "Timeout ritorno stato (s)", "udp_port": "Porta UDP di ascolto"},
-        "data_description": {"feedback_timeout": "Senza broadcast dai master per questo tempo, gli stati sono solo assunti.", "udp_port": "I master trasmettono sulla 9000. Cambiala solo se usi un relay."}
+        "data": {"travel_time": "Tempo di corsa scuri predefinito (s)", "pretty_names": "Separa i nomi (LuceCamera5 → Luce Camera 5)", "grid_invert": "Inverti segno rete (positivo = immissione)", "feedback_timeout": "Timeout ritorno stato (s)", "udp_port": "Porta UDP di ascolto"},
+        "data_description": {"grid_invert": "Predefinito: potenza negativa = energia immessa in rete.", "feedback_timeout": "Senza broadcast dai master per questo tempo, gli stati sono solo assunti.", "udp_port": "I master trasmettono sulla 9000. Cambiala solo se usi un relay."}
       },
       "objects": {"title": "Oggetti", "description": "Scegli un oggetto da rinominare. ✎ indica quelli rinominati.", "data": {"object": "Oggetto"}},
       "edit": {

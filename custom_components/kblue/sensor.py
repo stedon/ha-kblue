@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass
 
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorStateClass,
@@ -22,7 +23,9 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import KblueConfigEntry
+from .const import OPT_GRID_INVERT
 from .entity import KblueEntity, object_override
+from .grid import GridMeter
 from .project import KEY_THERMOSTAT, KObject, Measure
 
 
@@ -48,8 +51,8 @@ QUANTITIES = {
                             UnitOfElectricPotential.VOLT, 1,
                             SensorStateClass.MEASUREMENT, 0),
     # Unita' del progetto: 100 Wh. Non ancora osservata nelle catture.
-    "energy": QuantitySpec("Energia", SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR,
-                           0.1, SensorStateClass.TOTAL_INCREASING, 1),
+    "energy": QuantitySpec("Contatore energia", SensorDeviceClass.ENERGY,
+                           UnitOfEnergy.KILO_WATT_HOUR, 0.1, SensorStateClass.TOTAL, 1),
 }  # fmt: skip
 
 
@@ -132,6 +135,80 @@ class KblueTemperature(KblueSensor):
         }
 
 
+class KblueGridPower(KblueEntity, SensorEntity):
+    """Potenza di rete: positiva = prelievo, negativa = immissione."""
+
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, entry: KblueConfigEntry, meter: GridMeter, kind: str) -> None:
+        names = {"net": "Potenza rete", "import": "Potenza prelevata", "export": "Potenza immessa"}
+        super().__init__(entry, meter.master, f"{meter.master}_grid_power_{kind}", names[kind])
+        self._meter = meter
+        self._kind = kind
+
+    @property
+    def assumed_state(self) -> bool:
+        return False
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._meter.add_listener(self._write))
+
+    @property
+    def native_value(self) -> float | None:
+        p = self._meter.net_power
+        if p is None:
+            return None
+        if self._kind == "net":
+            return round(p, 1)
+        return round(max(p, 0.0) if self._kind == "import" else max(-p, 0.0), 1)
+
+
+class KblueGridEnergy(KblueEntity, RestoreSensor):
+    """Energia prelevata/immessa (kWh) integrata dalla potenza di rete."""
+
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_suggested_display_precision = 3
+
+    def __init__(self, entry: KblueConfigEntry, meter: GridMeter, kind: str) -> None:
+        names = {"import": "Energia prelevata", "export": "Energia immessa"}
+        super().__init__(entry, meter.master, f"{meter.master}_grid_energy_{kind}", names[kind])
+        self._meter = meter
+        self._kind = kind
+
+    @property
+    def assumed_state(self) -> bool:
+        return False
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_sensor_data()) and last.native_value is not None:
+            try:
+                value = float(last.native_value)
+            except (TypeError, ValueError):
+                value = None
+            if value is not None:
+                if self._kind == "import":
+                    self._meter.energy.restore(value, None)
+                else:
+                    self._meter.energy.restore(None, value)
+        self.async_on_remove(self._meter.add_listener(self._write))
+
+    @property
+    def native_value(self) -> float:
+        e = self._meter.energy
+        return round(e.import_kwh if self._kind == "import" else e.export_kwh, 4)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        return {"source": "integrazione della potenza di rete (campionamento a gradino)"}
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: KblueConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
@@ -142,5 +219,19 @@ async def async_setup_entry(
         for o in project.by_key(KEY_THERMOSTAT)
         if len(o.state) > 2 and o.state[2] >= 0
     ]
+    # Potenza/energia di rete (scheda Energia): un set per ogni multimetro riconosciuto
+    by_master: dict[str, list[int]] = {}
+    for m in sorted(project.measures, key=lambda m: m.phase):
+        if m.quantity == "power" and m.phase != "total":
+            by_master.setdefault(m.master, []).append(m.idx)
+    for master, idxs in by_master.items():
+        if len(idxs) != 3:
+            continue
+        meter = GridMeter(
+            hass, entry.runtime_data.hub, master, idxs, entry.options.get(OPT_GRID_INVERT, False)
+        )
+        entry.async_on_unload(meter.start())
+        entities += [KblueGridPower(entry, meter, k) for k in ("net", "import", "export")]
+        entities += [KblueGridEnergy(entry, meter, k) for k in ("import", "export")]
     async_add_entities(entities)
 

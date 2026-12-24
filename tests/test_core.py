@@ -21,6 +21,7 @@ def _load(name):
     return mod
 
 
+integrator = _load("integrator")
 protocol = _load("protocol")
 project = _load("project")
 
@@ -56,6 +57,26 @@ def test_garbage_ignored():
 def test_prettify():
     assert project.prettify("LuceCamera5") == "Luce Camera 5"
     assert project.prettify("ScuriBagnoScala") == "Scuri Bagno Scala"
+
+
+def test_net_energy():
+    e = integrator.NetEnergy()
+    e.advance(0, True)
+    e.set_power(1000.0)  # prelievo 1 kW
+    e.advance(100, True)
+    e.advance(200, True)
+    assert round(e.import_wh, 3) == round(1000 * 200 / 3600, 3) and e.export_wh == 0
+    e.set_power(-500.0)  # immissione 0,5 kW
+    e.advance(300, True)
+    assert round(e.export_wh, 3) == round(500 * 100 / 3600, 3)
+    before = (e.import_wh, e.export_wh)
+    e.advance(5000, False)  # niente ritorno dal master: non integra
+    e.advance(5100, True)  # riparte dal nuovo istante
+    assert (e.import_wh, e.export_wh) == before
+    e.advance(5100 + 10_000, True)  # buco lungo: massimo MAX_GAP_S
+    assert round(e.export_wh - before[1], 3) == round(500 * integrator.MAX_GAP_S / 3600, 3)
+    e.restore(10.0, 2.0)
+    assert e.import_kwh >= 10.0 and e.export_kwh >= 2.0
 
 
 def test_real_project():

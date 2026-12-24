@@ -27,6 +27,7 @@ from .const import (
     DEFAULT_TRAVEL_TIME,
     DOMAIN,
     OPT_FEEDBACK_TIMEOUT,
+    OPT_GRID_INVERT,
     OPT_OBJECTS,
     OPT_PRETTY_NAMES,
     OPT_TRAVEL_TIME,
@@ -194,6 +195,7 @@ class KblueOptionsFlow(OptionsFlowWithReload):
                     vol.Required(
                         OPT_PRETTY_NAMES, default=o.get(OPT_PRETTY_NAMES, True)
                     ): bool,
+                    vol.Required(OPT_GRID_INVERT, default=o.get(OPT_GRID_INVERT, False)): bool,
                     vol.Required(
                         OPT_FEEDBACK_TIMEOUT,
                         default=o.get(OPT_FEEDBACK_TIMEOUT, DEFAULT_FEEDBACK_TIMEOUT),

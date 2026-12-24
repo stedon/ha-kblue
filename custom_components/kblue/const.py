@@ -14,6 +14,7 @@ OPT_TRAVEL_TIME = "travel_time"
 OPT_UDP_PORT = "udp_port"
 OPT_FEEDBACK_TIMEOUT = "feedback_timeout"
 OPT_PRETTY_NAMES = "pretty_names"
+OPT_GRID_INVERT = "grid_invert"
 
 DEFAULT_TRAVEL_TIME = 30
 DEFAULT_FEEDBACK_TIMEOUT = 90

@@ -7,7 +7,7 @@
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5)
 ![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-green)
-![Version](https://img.shields.io/badge/version-0.1.1-blue)
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
 
 [English](README.en.md) · Italiano
 
@@ -35,7 +35,8 @@ flowchart LR
 | Altri relè | `switch` | ✅ |
 | Scuri / tapparelle | `cover` (apri · chiudi · stop) | ✅ verificato · senza posizione* |
 | Tensione, corrente, potenza (multimetro trifase) | `sensor` | ✅ |
-| Energia (kWh) | `sensor` | 🧪 disabilitata di default, da validare |
+| Potenza di rete e **energia prelevata / immessa (kWh)** | `sensor` | ✅ pronti per la scheda Energia (integrata dalla potenza) |
+| Contatori di energia del multimetro (L1/L2/L3/totale) | `sensor` | 🧪 disabilitati di default, da validare |
 | Temperature dei termoregolatori | `sensor` | ✅ sola lettura |
 | Termostati (setpoint, modalità, on/off) | `climate` | 🛠 versione 2 |
 | Dimmer, RGB, allarmi, scenari | — | non ancora |
@@ -66,6 +67,22 @@ Nessuna mappatura manuale. Non servono `obc01.dat` / `etp01.dat`: sono sorgenti 
 
 Le entità sono identificate dall'**id oggetto del progetto**, non dal nome: **nomi, aree, entity_id e cronologia restano**. Compaiono le nuove entità e quelle eliminate dal progetto risultano non più disponibili.
 Se un master segnala un progetto diverso da quello importato, Home Assistant mostra un avviso (*Riparazioni*).
+
+## Scheda Energia di Home Assistant
+Se nel progetto c'è il multimetro trifase, l'integrazione crea già i sensori giusti (sul dispositivo del master che lo ospita):
+
+| Sensore | Unità | Uso nella scheda Energia |
+|---|---|---|
+| **Energia prelevata** | kWh, `total_increasing` | *Consumo dalla rete* |
+| **Energia immessa** | kWh, `total_increasing` | *Restituzione alla rete* |
+| Potenza rete | W, con segno (**+ prelievo · − immissione**) | *Potenza di rete* (opzionale) |
+| Potenza prelevata / immessa | W, sempre ≥ 0 | grafici e automazioni |
+| Tensione, corrente, potenza per fase | V · A · W | monitoraggio |
+
+Configurazione: *Impostazioni → Dashboard → Energia → Rete elettrica → Aggiungi consumo* e scegli *Energia prelevata*; poi *Aggiungi restituzione* → *Energia immessa*.
+
+**Come sono calcolate.** Potenza rete = somma delle tre fasi (positivo = prelievo, negativo = immissione fotovoltaica; il segno si inverte da *Opzioni → Impostazioni generali*). Le energie sono l'**integrale nel tempo** della potenza (valore mantenuto fino alla variazione successiva), con totali ripristinati ai riavvii. Non si integra quando il master non è raggiungibile, così non si inventa energia.
+Limiti: durante un riavvio di Home Assistant l'energia non si accumula; la precisione dipende dalla frequenza delle misure del master (decine di secondi al massimo). I **contatori hardware** del multimetro (indici dell'energia L1/L2/L3/totale, unità 100 Wh) sono esposti come sensori *Contatore energia* ma **disattivati**, perché non ne è ancora verificata la trasmissione né se siano con segno: abilitali per provarli. La produzione fotovoltaica *totale* non è disponibile da questo multimetro (misura il punto di scambio con la rete).
 
 ## Nomi e personalizzazione
 - Nome predefinito: quello del progetto, con le maiuscole separate (`LuceCamera5` → *Luce Camera 5*).
@@ -106,7 +123,8 @@ Dettagli ed esempi di frame: `tests/test_core.py`.
 
 ## Roadmap
 - [ ] Termostati: `climate` (setpoint, modalità, stagione) — serve decodificare le tabelle `CR/CW`
-- [ ] Energia (kWh) da contatori reali
+- [x] Energia prelevata/immessa (integrata) per la scheda Energia
+- [ ] Energia da contatori hardware (da validare con una cattura lunga)
 - [ ] Lettura periodica dello stato
 - [ ] Pacchetto PyPI separato per il protocollo
 - [ ] Dimmer, RGB, scenari

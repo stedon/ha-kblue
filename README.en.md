@@ -4,7 +4,7 @@
 
 **Control your Kblue home-automation system straight from the masters, bypassing the ETH-WEB webserver.**
 
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5) ![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-green) ![Version](https://img.shields.io/badge/version-0.1.1-blue)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5) ![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-green) ![Version](https://img.shields.io/badge/version-0.2.0-blue)
 
 English · [Italiano](README.md)
 
@@ -22,7 +22,8 @@ The ETH-WEB webserver is a single point of failure with extra latency and no nat
 | Other relays | `switch` | ✅ |
 | Shutters | `cover` (open/close/stop) | ✅ verified, no position* |
 | 3-phase meter: voltage, current, power | `sensor` | ✅ |
-| Energy (kWh) | `sensor` | 🧪 disabled by default |
+| Grid power and **energy imported / exported (kWh)** | `sensor` | ✅ ready for the Energy dashboard (integrated from power) |
+| Meter hardware energy counters | `sensor` | 🧪 disabled by default |
 | Thermoregulator temperatures | `sensor` | ✅ read-only |
 | Thermostats (`climate`) | — | 🛠 v2 |
 
@@ -37,6 +38,9 @@ The integration reads **`cns02.dat`** (`Designer/Default/resource/` in your ETHs
 > 🔒 `cns02.dat` may contain credentials (e.g. MQTT). Never post it publicly.
 
 **Project changed?** Recompile in ETHstudio → integration ⋮ → **Reconfigure** → upload the new file. Entities are keyed on the project's object id, so **names, areas, entity ids and history are preserved**.
+
+## Energy dashboard
+With a 3-phase meter in the project, these sensors are created: **Energia prelevata** (grid consumption), **Energia immessa** (return to grid), **Potenza rete** (signed: + import, − export), plus unsigned import/export power and per-phase V/A/W. In *Settings → Dashboards → Energy → Electricity grid*, add *Energia prelevata* as consumption and *Energia immessa* as return. Net power is the sum of the 3 phases; energy is the time integral of power (held between updates, restored across restarts, paused when a master is unreachable). The sign can be inverted in *Options → General settings*. Hardware counters are exposed but disabled until validated.
 
 ## Names
 Default names come from the project (`LuceCamera5` → *Luce Camera 5*). *Options → Rename objects* sets a name, type (light/switch) and shutter travel time; empty name restores the project one. Entity names, entity ids and areas can also be edited in the normal HA UI and survive updates.

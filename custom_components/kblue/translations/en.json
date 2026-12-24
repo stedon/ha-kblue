@@ -39,8 +39,8 @@
       "init": {"title": "Kblue options", "menu_options": {"objects": "Rename objects / change type", "settings": "General settings"}},
       "settings": {
         "title": "General settings",
-        "data": {"travel_time": "Default shutter travel time (s)", "pretty_names": "Split names (LuceCamera5 → Luce Camera 5)", "feedback_timeout": "Feedback timeout (s)", "udp_port": "UDP listening port"},
-        "data_description": {"feedback_timeout": "Without master broadcasts for this time, states are only assumed.", "udp_port": "Master broadcasts use 9000. Change only if you relay them."}
+        "data": {"travel_time": "Default shutter travel time (s)", "pretty_names": "Split names (LuceCamera5 → Luce Camera 5)", "grid_invert": "Invert grid sign (positive = export)", "feedback_timeout": "Feedback timeout (s)", "udp_port": "UDP listening port"},
+        "data_description": {"grid_invert": "Default: negative power = feeding energy into the grid.", "feedback_timeout": "Without master broadcasts for this time, states are only assumed.", "udp_port": "Master broadcasts use 9000. Change only if you relay them."}
       },
       "objects": {"title": "Objects", "description": "Pick an object to rename. ✎ marks renamed ones.", "data": {"object": "Object"}},
       "edit": {
