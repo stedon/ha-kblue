@@ -106,6 +106,7 @@ class KblueTemperature(KblueSensor):
         zone = obj.param if obj.param is not None else obj.text_id
         name = object_override(entry, obj.ixo).get("name") or f"Temperatura zona {zone}"
         super().__init__(entry, obj.master, f"{obj.ixo}_temperature", name, obj.state[2])
+        self._warned = False
 
     @property
     def native_value(self) -> float | None:
@@ -116,7 +117,8 @@ class KblueTemperature(KblueSensor):
         # Accetta solo i float: alcuni indici trasportano interi non di temperatura.
         if isinstance(value, float):
             super()._handle_value(value)
-        else:
+        elif not self._warned:
+            self._warned = True
             _LOGGER.warning(
                 "%s: valore non float (%r) su indice %s ignorato", self.name, value, self._idx
             )

@@ -87,6 +87,32 @@ class Project:
     def measures(self) -> list[Measure]:
         return detect_measures(self.objects)
 
+    def state_indices(self, master: str) -> list[int]:
+        """Indici di stato usati dalle entita' (da rileggere con VS1)."""
+        idx: set[int] = set()
+        for o in self.objects:
+            if o.master != master:
+                continue
+            if o.key == KEY_RELAY and o.state:
+                idx.add(o.state[0])
+            elif o.key == KEY_SHUTTER and len(o.state) >= 2:
+                idx.update(o.state[:2])
+            elif o.key == KEY_THERMOSTAT and len(o.state) > 2 and o.state[2] >= 0:
+                idx.add(o.state[2])
+        idx.update(m.idx for m in self.measures if m.master == master)
+        return sorted(idx)
+
+    def slow_indices(self, master: str) -> list[int]:
+        """Indici che il master non ritrasmette da solo (temperature): rinfresco periodico."""
+        return sorted(
+            o.state[2]
+            for o in self.objects
+            if o.master == master
+            and o.key == KEY_THERMOSTAT
+            and len(o.state) > 2
+            and o.state[2] >= 0
+        )
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Project:
         return cls(

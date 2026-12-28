@@ -24,12 +24,16 @@ from .const import (
     CONF_SOURCE,
     DEFAULT_FEEDBACK_TIMEOUT,
     DEFAULT_FTP_PATH,
+    DEFAULT_FULL_SYNC_INTERVAL,
+    DEFAULT_REFRESH_INTERVAL,
     DEFAULT_TRAVEL_TIME,
     DOMAIN,
     OPT_FEEDBACK_TIMEOUT,
+    OPT_FULL_SYNC_INTERVAL,
     OPT_GRID_INVERT,
     OPT_OBJECTS,
     OPT_PRETTY_NAMES,
+    OPT_REFRESH_INTERVAL,
     OPT_TRAVEL_TIME,
     OPT_UDP_PORT,
 )
@@ -196,6 +200,14 @@ class KblueOptionsFlow(OptionsFlowWithReload):
                         OPT_PRETTY_NAMES, default=o.get(OPT_PRETTY_NAMES, True)
                     ): bool,
                     vol.Required(OPT_GRID_INVERT, default=o.get(OPT_GRID_INVERT, False)): bool,
+                    vol.Required(
+                        OPT_REFRESH_INTERVAL,
+                        default=o.get(OPT_REFRESH_INTERVAL, DEFAULT_REFRESH_INTERVAL),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=0, max=3600)),
+                    vol.Required(
+                        OPT_FULL_SYNC_INTERVAL,
+                        default=o.get(OPT_FULL_SYNC_INTERVAL, DEFAULT_FULL_SYNC_INTERVAL),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=0, max=86400)),
                     vol.Required(
                         OPT_FEEDBACK_TIMEOUT,
                         default=o.get(OPT_FEEDBACK_TIMEOUT, DEFAULT_FEEDBACK_TIMEOUT),

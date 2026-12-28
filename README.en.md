@@ -24,7 +24,8 @@ The ETH-WEB webserver is a single point of failure with extra latency and no nat
 | 3-phase meter: voltage, current, power | `sensor` | ✅ |
 | Grid power and **energy imported / exported (kWh)** | `sensor` | ✅ ready for the Energy dashboard (integrated from power) |
 | Meter hardware energy counters | `sensor` | 🧪 disabled by default |
-| Thermoregulator temperatures | `sensor` | ✅ read-only |
+| Thermoregulator temperatures | `sensor` | ✅ read-only, refreshed periodically |
+| Forced state re-read | `button` (per master) | ✅ |
 | Thermostats (`climate`) | — | 🛠 v2 |
 
 \* The master only pulses the motor relay for 1 s, so no position is available; state is inferred from a configurable travel time.
@@ -51,15 +52,17 @@ Replace the files (or update via HACS) and restart. **Do not remove and re-add**
 ## Live state across VLANs
 Masters announce state by **UDP broadcast on port 9000**, which does not cross VLANs. Without it, commands still work but state is *assumed*. Fix it with either a **VLAN interface on Home Assistant OS** or a **UDP broadcast relay** on your router (the master is identified from the payload, so source-IP rewriting is fine).
 
+## Initial state and refresh
+At startup (and whenever a master comes back after a reboot or outage) the integration asks the masters to resend **all states**, like the webserver does, so lights, shutters and temperatures start with real values instead of assumed ones. Some sensors, such as certain temperatures, are not resent by the master unless they change, so temperatures are requested again every **60 s** and everything every **15 min**. Both intervals can be changed (or disabled with `0`) under *Options → General settings*. Each master also has an **Update states** diagnostic button. This needs the UDP return path (see above).
+
 ## Protocol in brief
 * Commands: TCP `master:11000`, `VW<n>=<v>`, ACK `0x06`. Lights `0/1`; shutters `1` close, `2` open, `3` stop.
 * State: UDP broadcast `:9000`, 7-byte records `[type][index LE16][value LE32]`, on change, plus a heartbeat with firmware and project CRC.
 
 ## Troubleshooting
-A stuck temperature: check the sensor attributes (`last_update_s_ago`, `events_received`) and enable `debug` logging for `custom_components.kblue`. Different project? Download the integration **diagnostics**: it lists UDP events not mapped to any entity.
+A stuck temperature: make sure UDP broadcasts arrive (the periodic refresh needs them) and that *Temperature refresh* is not 0; check the sensor attributes (`last_update_s_ago`, `events_received`) and enable `debug` logging for `custom_components.kblue`. Different project? Download the integration **diagnostics**: it lists UDP events not mapped to any entity.
 
 ## Roadmap
-Thermostats (`climate`), real energy counters, periodic state read, separate PyPI protocol library, dimmers/RGB/scenes.
+Thermostats (`climate`), real energy counters, separate PyPI protocol library, dimmers/RGB/scenes.
 
-## Contributing
-Different installation? Share the diagnostics, your module models and a capture (ports 9000/11000) of known actions, without credentials.
+Known limit: some plant functions stay with the webserver, e.g. the periodic renewal of *load control*; keep it powered if you use it.

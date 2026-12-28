@@ -37,7 +37,8 @@ flowchart LR
 | Tensione, corrente, potenza (multimetro trifase) | `sensor` | ✅ |
 | Potenza di rete e **energia prelevata / immessa (kWh)** | `sensor` | ✅ pronti per la scheda Energia (integrata dalla potenza) |
 | Contatori di energia del multimetro (L1/L2/L3/totale) | `sensor` | 🧪 disabilitati di default, da validare |
-| Temperature dei termoregolatori | `sensor` | ✅ sola lettura |
+| Temperature dei termoregolatori | `sensor` | ✅ sola lettura, rinfrescate periodicamente |
+| Rilettura forzata degli stati | `button` (per master) | ✅ |
 | Termostati (setpoint, modalità, on/off) | `climate` | 🛠 versione 2 |
 | Dimmer, RGB, allarmi, scenari | — | non ancora |
 
@@ -99,13 +100,18 @@ I master annunciano gli stati con **broadcast UDP** (porta 9000), che non attrav
 1. **Interfaccia VLAN su Home Assistant OS** (*Sistema → Rete*) con un IP nella VLAN dei master. È la più semplice.
 2. **Relay UDP** sul router/firewall (`udp-broadcast-relay-ng`, pfSense, OpenWrt…) dalla porta 9000. Il master è riconosciuto dall'indirizzo nel *payload*, quindi funziona anche se il relay riscrive l'IP sorgente.
 
+## Stato iniziale e rinfresco
+All'avvio (e quando un master torna online dopo un riavvio o un'interruzione) l'integrazione chiede ai master di ritrasmettere **tutti gli stati**, come fa il webserver: luci, scuri e temperature partono con il valore reale, non con quello "assunto". Alcuni sensori, come certe temperature, non vengono ritrasmessi dal master se non cambiano: per questo ogni **60 s** le temperature vengono richieste di nuovo, e ogni **15 min** si rilegge tutto. Entrambi gli intervalli si regolano (o si disattivano con `0`) in *Opzioni → Impostazioni generali*. Il pulsante **Aggiorna stati** di ogni master (categoria diagnostica) forza la rilettura subito.
+
+Serve il ritorno UDP (vedi sopra): senza, la risposta dei master non arriva a Home Assistant.
+
 Con i broadcast attivi lo stato diventa reale; se i messaggi spariscono oltre il timeout (Opzioni) le entità passano a *non disponibili*.
 
 ## Risoluzione problemi
 | Sintomo | Cosa controllare |
 |---|---|
 | Stato luci/scuri sempre "assunto" | Non arrivano i broadcast UDP 9000 (vedi VLAN sopra). |
-| Una temperatura ferma | Attributi del sensore: `last_update_s_ago`, `events_received`. Alcuni sensori (es. via terminale a bus) vengono trasmessi dal master solo a variazioni/eventi. Attiva il log `debug` per `custom_components.kblue`. |
+| Una temperatura ferma | Controlla che arrivino i broadcast UDP (il rinfresco periodico ne ha bisogno) e l'intervallo *Rinfresco temperature* nelle Opzioni (non deve essere 0). Attributi del sensore: `last_update_s_ago`, `events_received`. Attiva il log `debug` per `custom_components.kblue`. |
 | Comandi senza effetto | Raggiungibilità TCP 11000 del master; il master deve rispondere con ACK (errore nel log altrimenti). |
 | Indici sconosciuti / progetto diverso dal mio | Scarica la **diagnostica** dell'integrazione: elenca gli eventi UDP non collegati ad alcuna entità. |
 
@@ -117,7 +123,8 @@ Con i broadcast attivi lo stato diventa reale; se i messaggi spariscono oltre il
 Dettagli ed esempi di frame: `tests/test_core.py`.
 
 ## Limiti noti
-- Nessun comando di lettura noto: gli stati iniziali sono sconosciuti finché non cambiano (si usa il ripristino dell'ultimo stato).
+- Senza ritorno UDP (VLAN) la lettura iniziale non è possibile: si usa il ripristino dell'ultimo stato.
+- Alcune funzioni dell'impianto restano a carico del webserver, ad esempio il rinnovo periodico del *controllo carichi*: se lo usi, tieni acceso il webserver.
 - Porta 11000 senza autenticazione (lato Kblue): isola i master.
 - Verificato su un solo impianto (2 master). Il riconoscimento del multimetro e dei nomi potrebbe richiedere adattamenti su progetti diversi.
 
@@ -125,16 +132,9 @@ Dettagli ed esempi di frame: `tests/test_core.py`.
 - [ ] Termostati: `climate` (setpoint, modalità, stagione) — serve decodificare le tabelle `CR/CW`
 - [x] Energia prelevata/immessa (integrata) per la scheda Energia
 - [ ] Energia da contatori hardware (da validare con una cattura lunga)
-- [ ] Lettura periodica dello stato
+- [x] Lettura iniziale e periodica dello stato
 - [ ] Pacchetto PyPI separato per il protocollo
 - [ ] Dimmer, RGB, scenari
-
-## Contribuire
-Hai un impianto diverso? Le segnalazioni più utili sono: la **diagnostica** dell'integrazione, il modello dei moduli, e una **cattura di rete** (porte 9000/11000) mentre azioni note vengono eseguite dal webserver. Apri una issue allegando solo dati senza credenziali.
-
-```
-python tests/test_core.py   # test su frame reali, senza Home Assistant
-```
 
 ## Licenza
 Da definire dal proprietario del repository (es. MIT).

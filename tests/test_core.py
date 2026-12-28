@@ -4,6 +4,7 @@
 Il test sul progetto reale gira solo se ../Designer/Default/resource/cns02.dat esiste.
 """
 
+import asyncio
 import importlib.util
 import json
 import pathlib
@@ -98,6 +99,84 @@ def test_real_project():
     assert ms[("voltage", "L1")] == 92 and ms[("current", "L1")] == 95 and ms[("power", "L1")] == 98
     assert ms[("energy", "total")] == 102 and len(ms) == 13
     print("progetto reale:", len(p.objects), "oggetti,", len(ms), "misure,", len(data["objects"]), "salvati")
+
+
+def test_encode_sync():
+    # stesso formato del webserver nelle catture
+    assert protocol.encode_sync([0, 1, 2, 259, 3]) == [b"VS10,1,2,259,3"]
+    assert protocol.encode_sync([1, 2, 3, 4, 5, 6, 2]) == [b"VS11,2,3,4,5", b"VS16"]
+    assert protocol.encode_sync([]) == []
+    assert protocol.encode_sync([-1, 70000]) == []
+
+
+def _sv_reply(fw="MY09.21.44", serial="27553738458529752728", crc=34718):
+    return fw.encode().ljust(16, b"\x00") + serial.encode() + crc.to_bytes(2, "little") + bytes(60)
+
+
+def test_parse_version():
+    info = protocol.parse_version(_sv_reply())
+    assert (info.firmware, info.serial, info.crc) == ("MY09.21.44", "27553738458529752728", 34718)
+    assert len(_sv_reply()) == protocol.SV_REPLY_SIZE
+    assert protocol.parse_version(b"short") is None
+
+
+def test_network_exchange():
+    """Finto master su una porta locale: ACK, rifiuto, SV a pezzi, nessuna risposta."""
+    received: list[bytes] = []
+
+    async def handler(reader, writer):
+        data = await reader.read(64)
+        received.append(data)
+        if data == b"SV":
+            reply = _sv_reply()
+            writer.write(reply[:10])
+            await writer.drain()
+            await asyncio.sleep(0.05)
+            writer.write(reply[10:])
+        elif data == b"VW1=9":
+            writer.write(b"\x15")  # NAK
+        elif data != b"SILENT":
+            writer.write(b"\x06")
+        await writer.drain()
+        if data != b"SILENT":
+            writer.close()
+
+    async def run():
+        server = await asyncio.start_server(handler, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        async with server:
+            await protocol.send_command("127.0.0.1", 261, 1, port=port)
+            await protocol.send_raw("127.0.0.1", b"VS10,1,2,259,3", port=port)
+            info = await protocol.query_version("127.0.0.1", port=port)
+            assert info.firmware == "MY09.21.44" and info.crc == 34718
+            for coro, exc in (
+                (protocol.send_command("127.0.0.1", 1, 9, port=port), protocol.KblueRejectedError),
+                (protocol.send_raw("127.0.0.1", b"SILENT", port=port, timeout=0.3), protocol.KblueConnectionError),
+                (protocol.send_command("127.0.0.1", 1, 1, port=1, timeout=0.5), protocol.KblueConnectionError),
+            ):
+                try:
+                    await coro
+                except exc:
+                    pass
+                else:
+                    raise AssertionError(f"atteso {exc.__name__}")
+
+    asyncio.run(run())
+    assert received[0] == b"VW261=1" and received[1] == b"VS10,1,2,259,3"
+
+
+def test_state_indices_cover_sync():
+    path = ROOT.parent / "Designer" / "Default" / "resource" / "cns02.dat"
+    if not path.exists():
+        return
+    p = project.Project.from_dict(project.compact_project(path.read_bytes()))
+    for m in p.masters:
+        full, slow = set(p.state_indices(m.ip)), set(p.slow_indices(m.ip))
+        assert slow <= full, "gli indici lenti sono un sottoinsieme"
+    # le temperature di M002 (zone 1-3) sono negli indici lenti: la zona 3 e' l'idx 93
+    assert {85, 86, 93} <= set(p.slow_indices("192.168.0.101"))
+    # i comandi di sincronizzazione stanno in 5 indici ciascuno
+    assert all(len(c.split(b",")) <= 5 for c in protocol.encode_sync(p.state_indices("192.168.0.100")))
 
 
 if __name__ == "__main__":

@@ -15,7 +15,11 @@ OPT_UDP_PORT = "udp_port"
 OPT_FEEDBACK_TIMEOUT = "feedback_timeout"
 OPT_PRETTY_NAMES = "pretty_names"
 OPT_GRID_INVERT = "grid_invert"
+OPT_REFRESH_INTERVAL = "refresh_interval"
+OPT_FULL_SYNC_INTERVAL = "full_sync_interval"
 
 DEFAULT_TRAVEL_TIME = 30
 DEFAULT_FEEDBACK_TIMEOUT = 90
+DEFAULT_REFRESH_INTERVAL = 60  # s, 0 = disattivato
+DEFAULT_FULL_SYNC_INTERVAL = 900  # s, 0 = disattivato
 DEFAULT_FTP_PATH = "/resource/cns02.dat"

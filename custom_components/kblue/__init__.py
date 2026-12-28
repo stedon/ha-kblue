@@ -15,7 +15,7 @@ from .hub import KblueHub
 from .project import Project
 from .protocol import Heartbeat
 
-PLATFORMS = [Platform.COVER, Platform.LIGHT, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.BUTTON, Platform.COVER, Platform.LIGHT, Platform.SENSOR, Platform.SWITCH]
 
 
 @dataclass
@@ -57,6 +57,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: KblueConfigEntry) -> boo
 
     entry.async_on_unload(hub.subscribe_heartbeat(_update_version))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Stato iniziale reale: le entita' sono gia' registrate e ricevono il dump dei master
+    entry.async_create_background_task(hass, hub.async_startup_sync(), "kblue startup sync")
     return True
 
 

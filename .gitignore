@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+# Documentazione del protocollo: non va pubblicata
+tools/PROTOCOLLO_KBLUE.md
+PROTOCOLLO_KBLUE.md

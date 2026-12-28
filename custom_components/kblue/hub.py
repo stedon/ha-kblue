@@ -17,20 +17,30 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import (
     DEFAULT_FEEDBACK_TIMEOUT,
+    DEFAULT_FULL_SYNC_INTERVAL,
+    DEFAULT_REFRESH_INTERVAL,
     DOMAIN,
     OPT_FEEDBACK_TIMEOUT,
+    OPT_FULL_SYNC_INTERVAL,
+    OPT_REFRESH_INTERVAL,
     OPT_UDP_PORT,
 )
 from .project import Project
 from .protocol import (
     EVENT_PORT,
+    SYNC_DELAY,
     Event,
     EventListener,
     Heartbeat,
     KblueError,
+    encode_sync,
+    query_version,
     send_command,
+    send_raw,
     start_listener,
 )
+
+HEARTBEAT_GAP_S = 35  # heartbeat ogni 10 s: oltre 3 mancanti il master e' stato riavviato/isolato
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +54,12 @@ class KblueHub:
         self.project = project
         self._port: int = options.get(OPT_UDP_PORT, EVENT_PORT)
         self._timeout: int = options.get(OPT_FEEDBACK_TIMEOUT, DEFAULT_FEEDBACK_TIMEOUT)
+        self._refresh: int = options.get(OPT_REFRESH_INTERVAL, DEFAULT_REFRESH_INTERVAL)
+        self._full_sync: int = options.get(OPT_FULL_SYNC_INTERVAL, DEFAULT_FULL_SYNC_INTERVAL)
+        self.serials: dict[str, str] = {}
+        self._last_hb: dict[str, float] = {}
+        self._sync_tasks: dict[str, asyncio.Task[None]] = {}
+        self._unsub_sync: list[CALLBACK_TYPE] = []
         self.values: dict[tuple[str, int], float | int] = {}
         self.last_seen: dict[str, float] = {}
         self.versions: dict[str, str] = {}
@@ -67,9 +83,27 @@ class KblueHub:
         self._unsub_timer = async_track_time_interval(
             self.hass, self._check_feedback, timedelta(seconds=15)
         )
+        if self._refresh > 0:
+            self._unsub_sync.append(
+                async_track_time_interval(
+                    self.hass, self._refresh_slow, timedelta(seconds=self._refresh)
+                )
+            )
+        if self._full_sync > 0:
+            self._unsub_sync.append(
+                async_track_time_interval(
+                    self.hass, self._refresh_all, timedelta(seconds=self._full_sync)
+                )
+            )
 
     @callback
     def async_stop(self) -> None:
+        for unsub in self._unsub_sync:
+            unsub()
+        self._unsub_sync.clear()
+        for task in self._sync_tasks.values():
+            task.cancel()
+        self._sync_tasks.clear()
         if self._unsub_timer:
             self._unsub_timer()
             self._unsub_timer = None
@@ -145,11 +179,24 @@ class KblueHub:
     def _on_heartbeat(self, hb: Heartbeat) -> None:
         if hb.master not in self._known:
             return
+        now = time.monotonic()
+        prev = self._last_hb.get(hb.master)
+        self._last_hb[hb.master] = now
         self._touch(hb.master)
         self.versions[hb.master] = hb.version
-        info = self.project.master(hb.master)
-        issue_id = f"project_changed_{hb.master}"
-        if info.crc and hb.crc != info.crc:
+        self._check_crc(hb.master, hb.crc)
+        for cb in list(self._heartbeat_cbs):
+            cb(hb)
+        if prev is not None and now - prev > HEARTBEAT_GAP_S:
+            # il master e' tornato dopo un'interruzione (riavvio?): rileggi tutti gli stati
+            _LOGGER.info("Master %s di nuovo online dopo %.0f s: risincronizzo", hb.master, now - prev)
+            self.schedule_sync(hb.master)
+
+    @callback
+    def _check_crc(self, master: str, crc: int) -> None:
+        info = self.project.master(master)
+        issue_id = f"project_changed_{master}"
+        if info.crc and crc != info.crc:
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
@@ -157,12 +204,67 @@ class KblueHub:
                 is_fixable=False,
                 severity=ir.IssueSeverity.WARNING,
                 translation_key="project_changed",
-                translation_placeholders={"master": info.label, "ip": hb.master},
+                translation_placeholders={"master": info.label, "ip": master},
             )
         else:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
-        for cb in list(self._heartbeat_cbs):
-            cb(hb)
+
+    # --- sincronizzazione (lettura forzata con VS1) -----------------------
+    async def async_sync(self, master: str, *, slow: bool = False) -> None:
+        """Chiede al master di ritrasmettere il valore corrente degli indici usati.
+
+        ``slow``: solo gli indici che il master non ritrasmette da solo (temperature).
+        La risposta arriva come normali eventi UDP.
+        """
+        indices = (
+            self.project.slow_indices(master) if slow else self.project.state_indices(master)
+        )
+        for payload in encode_sync(indices):
+            try:
+                async with self._locks[master]:  # rilasciato tra un comando e l'altro
+                    await send_raw(master, payload)
+            except KblueError as err:
+                _LOGGER.debug("Sincronizzazione %s interrotta: %s", master, err)
+                return
+            await asyncio.sleep(SYNC_DELAY)
+
+    @callback
+    def schedule_sync(self, master: str, *, slow: bool = False) -> None:
+        task = self._sync_tasks.get(master)
+        if task is not None and not task.done():
+            return  # gia' in corso
+        self._sync_tasks[master] = self.hass.async_create_background_task(
+            self.async_sync(master, slow=slow), f"kblue sync {master}"
+        )
+
+    @callback
+    def _refresh_slow(self, _now: Any = None) -> None:
+        for master in self._known:
+            if self.ever_heard(master):  # senza ritorno UDP la lettura sarebbe inutile
+                self.schedule_sync(master, slow=True)
+
+    @callback
+    def _refresh_all(self, _now: Any = None) -> None:
+        for master in self._known:
+            if self.ever_heard(master):
+                self.schedule_sync(master)
+
+    async def async_startup_sync(self) -> None:
+        """Come il webserver all'avvio: ``SV`` (versione/CRC) e rilettura di tutti gli stati."""
+
+        async def one(master: str) -> None:
+            try:
+                async with self._locks[master]:
+                    info = await query_version(master)
+                self.versions.setdefault(master, info.firmware)
+                self.serials[master] = info.serial
+                self._check_crc(master, info.crc)
+            except KblueError as err:
+                _LOGGER.warning("Master %s non risponde a SV: %s", master, err)
+                return
+            await self.async_sync(master)
+
+        await asyncio.gather(*(one(m) for m in self._known))
 
     # --- comandi ----------------------------------------------------------
     async def async_command(self, master: str, var: int, value: int) -> None:
