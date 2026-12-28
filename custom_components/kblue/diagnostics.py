@@ -28,6 +28,8 @@ async def async_get_config_entry_diagnostics(
                 "project_crc": m.crc,
                 "firmware": hub.versions.get(m.ip),
                 "feedback": hub.has_feedback(m.ip),
+                "serial": hub.serials.get(m.ip),
+                "last_sync": hub.sync_status.get(m.ip),
             }
             for m in project.masters
         ],

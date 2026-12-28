@@ -57,6 +57,8 @@ class KblueHub:
         self._refresh: int = options.get(OPT_REFRESH_INTERVAL, DEFAULT_REFRESH_INTERVAL)
         self._full_sync: int = options.get(OPT_FULL_SYNC_INTERVAL, DEFAULT_FULL_SYNC_INTERVAL)
         self.serials: dict[str, str] = {}
+        self.sync_status: dict[str, str] = {}
+        self._sync_warned: set[str] = set()
         self._last_hb: dict[str, float] = {}
         self._sync_tasks: dict[str, asyncio.Task[None]] = {}
         self._unsub_sync: list[CALLBACK_TYPE] = []
@@ -224,9 +226,15 @@ class KblueHub:
                 async with self._locks[master]:  # rilasciato tra un comando e l'altro
                     await send_raw(master, payload)
             except KblueError as err:
-                _LOGGER.debug("Sincronizzazione %s interrotta: %s", master, err)
+                self.sync_status[master] = f"errore: {err}"
+                if master not in self._sync_warned:
+                    self._sync_warned.add(master)
+                    _LOGGER.warning("Rilettura stati di %s non riuscita: %s", master, err)
                 return
             await asyncio.sleep(SYNC_DELAY)
+        self._sync_warned.discard(master)
+        self.sync_status[master] = f"ok ({'temperature' if slow else 'completa'}, {len(indices)} indici)"
+        _LOGGER.debug("Rilettura %s %s", master, self.sync_status[master])
 
     @callback
     def schedule_sync(self, master: str, *, slow: bool = False) -> None:
