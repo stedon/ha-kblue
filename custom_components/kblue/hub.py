@@ -35,9 +35,11 @@ from .protocol import (
     KblueError,
     encode_sync,
     query_version,
+    read_table,
     send_command,
     send_raw,
     start_listener,
+    write_table,
 )
 
 HEARTBEAT_GAP_S = 35  # heartbeat ogni 10 s: oltre 3 mancanti il master e' stato riavviato/isolato
@@ -275,6 +277,24 @@ class KblueHub:
         await asyncio.gather(*(one(m) for m in self._known))
 
     # --- comandi ----------------------------------------------------------
+    async def async_update_table(
+        self, master: str, table: int, modify: Callable[[bytes], bytes]
+    ) -> None:
+        """Legge la tabella di un termoregolatore, la modifica e la riscrive (``CR`` + ``CW``).
+
+        Tutto sotto lo stesso blocco: nessun altro comando al master si inserisce in mezzo.
+        """
+        try:
+            async with self._locks[master]:
+                data = await read_table(master, table)
+                await write_table(master, table, modify(data))
+        except KblueError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"master": master, "error": str(err)},
+            ) from err
+
     async def async_command(self, master: str, var: int, value: int) -> None:
         try:
             async with self._locks[master]:

@@ -26,7 +26,9 @@ The ETH-WEB webserver is a single point of failure with extra latency and no nat
 | Meter hardware energy counters | `sensor` | 🧪 disabled by default |
 | Thermoregulator temperatures | `sensor` | ✅ read-only, refreshed periodically |
 | Forced state re-read | `button` (per master) | ✅ |
-| Thermostats (`climate`) | — | 🛠 v2 |
+| Dimmable lights on push-button drivers | `light` with estimated brightness | 🧪 new, to be validated |
+| Thermostats: temperature, manual setpoint, on/off, back to program | `climate` (one per zone) | 🧪 new, to be validated |
+| Master season (summer / winter / vacation) | `select` (one per master) | ✅ |
 
 \* The master only pulses the motor relay for 1 s, so no position is available; state is inferred from a configurable travel time.
 
@@ -42,6 +44,14 @@ The integration reads **`cns02.dat`** (`Designer/Default/resource/` in your ETHs
 
 ## Energy dashboard
 With a 3-phase meter in the project, these sensors are created: **Energia prelevata** (grid consumption), **Energia immessa** (return to grid), **Potenza rete** (signed: + import, − export), plus unsigned import/export power and per-phase V/A/W. In *Settings → Dashboards → Energy → Electricity grid*, add *Energia prelevata* as consumption and *Energia immessa* as return. Net power is the sum of the 3 phases; energy is the time integral of power (held between updates, restored across restarts, paused when a master is unreachable). The sign can be inverted in *Options → General settings*. Hardware counters are exposed but disabled until validated.
+
+## Thermostats
+Each thermoregulated zone becomes a `climate` entity with temperature, active setpoint, on/off (`off` / `auto`), a **Program / Manual** mode and *set temperature* (starts manual mode, 0.5 °C steps, 5–30 °C). The integration reads the zone table from the master, changes only the manual setpoint and writes it back, like the webserver does. *Program* returns to the schedule. The **season** (summer, winter, vacation) is one per master and applies to all its zones: change it from the *Season* select. The `kblue_output_a/b` attributes show the two regulator outputs; which one is heating and which cooling is not known yet, so no HVAC action is shown. Weekly programs are decoded in the code but cannot be edited from Home Assistant yet.
+
+## Push-button dimmable lights
+Some LED drivers have no 0-10 V input: they only see a contact that mimics a push button. A short tap toggles, a long press changes brightness (direction flips at every press). There is no feedback, so **state and brightness are estimated**.
+
+Under *Options → Rename objects* pick the relay that drives the contact and set the type to **Push-button dimmer light**, with your driver's timings: tap duration (0.3 s), tap/dim decision time (1 s), min-to-max time (4 s) and, optionally, a duration variable if the master has a monostable timer whose duration comes from a variable (the master then times the press, which is more precise and safe). From off, brightness is absolute (a long press always starts from minimum); the estimate is recalibrated at the end stops. With a simulated driver the error stays under 5 %. The `kblue.dimmer_hold` service holds the button for a given time.
 
 ## Names
 Default names come from the project (`LuceCamera5` → *Luce Camera 5*). *Options → Rename objects* sets a name, type (light/switch) and shutter travel time; empty name restores the project one. Entity names, entity ids and areas can also be edited in the normal HA UI and survive updates.
@@ -63,6 +73,6 @@ At startup (and whenever a master comes back after a reboot or outage) the integ
 A stuck temperature: make sure UDP broadcasts arrive (the periodic refresh needs them) and that *Temperature refresh* is not 0; check the sensor attributes (`last_update_s_ago`, `events_received`) and enable `debug` logging for `custom_components.kblue`. Different project? Download the integration **diagnostics**: it lists UDP events not mapped to any entity.
 
 ## Roadmap
-Thermostats (`climate`), real energy counters, separate PyPI protocol library, dimmers/RGB/scenes.
+Editing thermostat programs, real energy counters, separate PyPI protocol library, dimmers/RGB/scenes.
 
 Known limit: some plant functions stay with the webserver, e.g. the periodic renewal of *load control*; keep it powered if you use it.

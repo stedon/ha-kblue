@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+- **Termostati (`climate`)**: una entità per zona con temperatura, setpoint attivo, acceso/spento, modalità Programma/Manuale e impostazione della temperatura (manuale, passo 0,5 °C). Il setpoint modifica solo il proprio campo nella tabella della zona.
+- **Stagione**: nuovo selettore per master (estate / inverno / vacanza).
+- Tabella dei programmi decodificata (3 programmi × 7 giorni × 6 fasce); ancora non modificabile da Home Assistant.
+- La lettura iniziale e il rinfresco includono ora anche on/off, stagione, setpoint e flag manuale dei termostati.
+- Nessuna modifica agli identificativi esistenti.
+
+## 0.4.0
+- **Luci dimmerabili con driver a pulsante**: nuovo tipo "Luce dimmer a pulsante" per un relè che simula la pressione di un pulsante. Accensione/spegnimento con un tocco, luminosità stimata (tocco, pressione lunga, cambio di verso, ricalibrazione ai fine corsa), tempi configurabili e servizio `kblue.dimmer_hold`.
+- Opzionale: variabile di durata, per far temporizzare la pressione al master.
+- Nessuna modifica agli identificativi esistenti; il tipo di default dei relè non cambia.
+
 ## 0.3.0
 - **Stato iniziale reale**: all'avvio l'integrazione chiede ai master di ritrasmettere tutti gli stati (come fa il webserver) e controlla versione e CRC del progetto.
 - **Rinfresco periodico** delle temperature (default 60 s) e rilettura completa (default 15 min), regolabili o disattivabili nelle Opzioni. Risolve le temperature che il master non ritrasmette da solo (es. zona 3 del master M002).

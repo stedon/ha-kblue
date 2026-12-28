@@ -4,22 +4,35 @@
       "user": {
         "title": "Kblue ETHome",
         "description": "Import the project (cns02.dat) so the integration knows your lights, shutters and sensors.",
-        "menu_options": {"ftp": "Download it from the webserver (FTP)", "upload": "Upload the cns02.dat file"}
+        "menu_options": {
+          "ftp": "Download it from the webserver (FTP)",
+          "upload": "Upload the cns02.dat file"
+        }
       },
       "reconfigure": {
         "title": "Re-sync the project",
         "description": "Use this after changing the programming in ETHstudio. Names you set are kept.",
-        "menu_options": {"ftp": "Download it from the webserver (FTP)", "upload": "Upload the cns02.dat file"}
+        "menu_options": {
+          "ftp": "Download it from the webserver (FTP)",
+          "upload": "Upload the cns02.dat file"
+        }
       },
       "ftp": {
         "title": "Webserver (ETH-WEB)",
         "description": "Only used now to read the project file; commands go straight to the masters.",
-        "data": {"host": "Webserver address", "username": "User (optional)", "password": "Password (optional)", "path": "File path"}
+        "data": {
+          "host": "Webserver address",
+          "username": "User (optional)",
+          "password": "Password (optional)",
+          "path": "File path"
+        }
       },
       "upload": {
         "title": "Project file",
         "description": "Select Designer/Default/resource/cns02.dat from your ETHstudio project.",
-        "data": {"file": "cns02.dat"}
+        "data": {
+          "file": "cns02.dat"
+        }
       }
     },
     "error": {
@@ -36,21 +49,75 @@
   },
   "options": {
     "step": {
-      "init": {"title": "Kblue options", "menu_options": {"objects": "Rename objects / change type", "settings": "General settings"}},
+      "init": {
+        "title": "Kblue options",
+        "menu_options": {
+          "objects": "Rename objects / change type",
+          "settings": "General settings"
+        }
+      },
       "settings": {
         "title": "General settings",
-        "data": {"travel_time": "Default shutter travel time (s)", "pretty_names": "Split names (LuceCamera5 → Luce Camera 5)", "refresh_interval": "Temperature refresh (s, 0 = off)", "full_sync_interval": "Full state re-read (s, 0 = off)", "grid_invert": "Invert grid sign (positive = export)", "feedback_timeout": "Feedback timeout (s)", "udp_port": "UDP listening port"},
-        "data_description": {"refresh_interval": "Asks the masters to resend temperatures, which they do not broadcast on their own.", "full_sync_interval": "Asks the masters to resend every state, as the webserver does at boot.", "grid_invert": "Default: negative power = feeding energy into the grid.", "feedback_timeout": "Without master broadcasts for this time, states are only assumed.", "udp_port": "Master broadcasts use 9000. Change only if you relay them."}
+        "data": {
+          "travel_time": "Default shutter travel time (s)",
+          "pretty_names": "Split names (LuceCamera5 → Luce Camera 5)",
+          "refresh_interval": "Temperature refresh (s, 0 = off)",
+          "full_sync_interval": "Full state re-read (s, 0 = off)",
+          "grid_invert": "Invert grid sign (positive = export)",
+          "feedback_timeout": "Feedback timeout (s)",
+          "udp_port": "UDP listening port"
+        },
+        "data_description": {
+          "refresh_interval": "Asks the masters to resend temperatures, which they do not broadcast on their own.",
+          "full_sync_interval": "Asks the masters to resend every state, as the webserver does at boot.",
+          "grid_invert": "Default: negative power = feeding energy into the grid.",
+          "feedback_timeout": "Without master broadcasts for this time, states are only assumed.",
+          "udp_port": "Master broadcasts use 9000. Change only if you relay them."
+        }
       },
-      "objects": {"title": "Objects", "description": "Pick an object to rename. ✎ marks renamed ones.", "data": {"object": "Object"}},
+      "objects": {
+        "title": "Objects",
+        "description": "Pick an object to rename. ✎ marks renamed ones.",
+        "data": {
+          "object": "Object"
+        }
+      },
       "edit": {
         "title": "Edit object",
         "description": "Project name: {original} · master {master} · command VW{command}. Leave the name empty to restore the project name.",
-        "data": {"name": "Name", "platform": "Type", "travel_time": "Travel time (s)"}
+        "data": {
+          "name": "Name",
+          "platform": "Type",
+          "travel_time": "Travel time (s)",
+          "dimmer_tap": "Dimmer: tap duration (s)",
+          "dimmer_decide": "Dimmer: tap/dim decision time (s)",
+          "dimmer_ramp": "Dimmer: min-to-max time (s)",
+          "dimmer_duration_var": "Dimmer: duration variable (VW, optional)"
+        }
       }
     }
   },
-  "selector": {"platform": {"options": {"light": "Light", "switch": "Switch"}}},
+  "selector": {
+    "platform": {
+      "options": {
+        "light": "Light",
+        "switch": "Switch",
+        "dimmer": "Push-button dimmer light"
+      }
+    }
+  },
+  "services": {
+    "dimmer_hold": {
+      "name": "Hold dimmer button",
+      "description": "Holds the push-button dimmer contact for the given time (a long press changes brightness).",
+      "fields": {
+        "seconds": {
+          "name": "Seconds",
+          "description": "How long to hold the button."
+        }
+      }
+    }
+  },
   "issues": {
     "project_changed": {
       "title": "Kblue project changed ({master})",
@@ -58,7 +125,53 @@
     }
   },
   "exceptions": {
-    "command_failed": {"message": "Command to master {master} failed: {error}"},
-    "listen_failed": {"message": "Cannot listen for master broadcasts: {error}"}
+    "not_a_dimmer": {
+      "message": "This light is not a push-button dimmer."
+    },
+    "command_failed": {
+      "message": "Command to master {master} failed: {error}"
+    },
+    "listen_failed": {
+      "message": "Cannot listen for master broadcasts: {error}"
+    },
+    "no_table": {
+      "message": "This thermostat has no program table in the project. Re-sync the project from Reconfigure."
+    },
+    "temperature_out_of_range": {
+      "message": "Temperature must be between {min} and {max} °C."
+    },
+    "unexpected_table": {
+      "message": "The master returned an unexpected program table, nothing was written: {error}"
+    },
+    "no_command": {
+      "message": "This thermostat has no command for this action in the project."
+    },
+    "preset_manual": {
+      "message": "Manual mode starts by setting a temperature. Use 'Program' to go back to the schedule."
+    }
+  },
+  "entity": {
+    "climate": {
+      "thermostat": {
+        "state_attributes": {
+          "preset_mode": {
+            "name": "Mode",
+            "state": {
+              "program": "Program",
+              "manual": "Manual"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "season": {
+        "state": {
+          "summer": "Summer",
+          "winter": "Winter",
+          "vacation": "Vacation"
+        }
+      }
+    }
   }
 }

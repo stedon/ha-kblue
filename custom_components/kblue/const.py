@@ -23,3 +23,9 @@ DEFAULT_FEEDBACK_TIMEOUT = 90
 DEFAULT_REFRESH_INTERVAL = 60  # s, 0 = disattivato
 DEFAULT_FULL_SYNC_INTERVAL = 900  # s, 0 = disattivato
 DEFAULT_FTP_PATH = "/resource/cns02.dat"
+
+# Luce dimmerabile con driver "a pulsante" (opzioni per oggetto)
+OBJ_DIMMER_TAP = "dimmer_tap"
+OBJ_DIMMER_DECIDE = "dimmer_decide"
+OBJ_DIMMER_RAMP = "dimmer_ramp"
+OBJ_DIMMER_DURATION_VAR = "dimmer_duration_var"

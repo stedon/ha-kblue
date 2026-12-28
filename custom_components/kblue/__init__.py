@@ -15,7 +15,15 @@ from .hub import KblueHub
 from .project import Project
 from .protocol import Heartbeat
 
-PLATFORMS = [Platform.BUTTON, Platform.COVER, Platform.LIGHT, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [
+    Platform.BUTTON,
+    Platform.CLIMATE,
+    Platform.COVER,
+    Platform.LIGHT,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 @dataclass

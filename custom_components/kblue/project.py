@@ -16,6 +16,7 @@ KEY_INPUT = 300
 KEY_RELAY = 200
 KEY_SHUTTER = 216
 KEY_THERMOSTAT = 307
+THERMOSTAT_STATE_SLOTS = (0, 1, 2, 6, 7, 10, 12)
 KIND_INT32_INPUT = 10  # parametro P[0] degli ingressi di misura (I32)
 
 SCHEMA_VERSION = 1
@@ -98,20 +99,18 @@ class Project:
             elif o.key == KEY_SHUTTER and len(o.state) >= 2:
                 idx.update(o.state[:2])
             elif o.key == KEY_THERMOSTAT and len(o.state) > 2 and o.state[2] >= 0:
-                idx.add(o.state[2])
+                # on/off, stagione, temperatura, uscite, setpoint attivo, flag manuale
+                idx.update(i for i in (o.state[j] for j in THERMOSTAT_STATE_SLOTS if j < len(o.state)) if i >= 0)
         idx.update(m.idx for m in self.measures if m.master == master)
         return sorted(idx)
 
     def slow_indices(self, master: str) -> list[int]:
-        """Indici che il master non ritrasmette da solo (temperature): rinfresco periodico."""
-        return sorted(
-            o.state[2]
-            for o in self.objects
-            if o.master == master
-            and o.key == KEY_THERMOSTAT
-            and len(o.state) > 2
-            and o.state[2] >= 0
-        )
+        """Indici che il master non ritrasmette da solo (temperature, setpoint): rinfresco periodico."""
+        idx: set[int] = set()
+        for o in self.objects:
+            if o.master == master and o.key == KEY_THERMOSTAT and len(o.state) > 2:
+                idx.update(i for i in (o.state[2], o.state[10] if len(o.state) > 10 else -1) if i >= 0)
+        return sorted(idx)  # temperatura e setpoint attivo
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Project:
@@ -231,6 +230,6 @@ def prettify(name: str) -> str:
 
 def classify_relay(obj: KObject, override: str | None = None) -> str:
     """Un rele' con nome che inizia per 'Luce' e' una luce, altrimenti un interruttore."""
-    if override in ("light", "switch"):
+    if override in ("light", "switch", "dimmer"):
         return override
     return "light" if (obj.name or "").lower().startswith("luce") else "switch"

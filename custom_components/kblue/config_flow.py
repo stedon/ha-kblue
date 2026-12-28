@@ -31,6 +31,10 @@ from .const import (
     OPT_FEEDBACK_TIMEOUT,
     OPT_FULL_SYNC_INTERVAL,
     OPT_GRID_INVERT,
+    OBJ_DIMMER_DECIDE,
+    OBJ_DIMMER_DURATION_VAR,
+    OBJ_DIMMER_RAMP,
+    OBJ_DIMMER_TAP,
     OPT_OBJECTS,
     OPT_PRETTY_NAMES,
     OPT_REFRESH_INTERVAL,
@@ -287,11 +291,21 @@ class KblueOptionsFlow(OptionsFlowWithReload):
         if obj.key == KEY_RELAY:
             schema[vol.Optional("platform", default=kind)] = selector.SelectSelector(
                 selector.SelectSelectorConfig(
-                    options=["light", "switch"],
+                    options=["light", "switch", "dimmer"],
                     translation_key="platform",
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             )
+        if obj.key == KEY_RELAY:
+            for key, lo, hi, kind_ in (
+                (OBJ_DIMMER_TAP, 0.1, 0.9, float),
+                (OBJ_DIMMER_DECIDE, 0.5, 5.0, float),
+                (OBJ_DIMMER_RAMP, 1.0, 60.0, float),
+                (OBJ_DIMMER_DURATION_VAR, 0, 65535, int),
+            ):
+                schema[vol.Optional(key, description={"suggested_value": ovr.get(key)})] = vol.All(
+                    vol.Coerce(kind_), vol.Range(min=lo, max=hi)
+                )
         if obj.key == KEY_SHUTTER:
             schema[
                 vol.Optional("travel_time", description={"suggested_value": ovr.get("travel_time")})

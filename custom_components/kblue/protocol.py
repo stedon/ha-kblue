@@ -26,6 +26,7 @@ FRAME_EVENTS = 4
 FRAME_HEARTBEAT = 6
 KIND_FLOAT = 9
 SYNC_CHUNK = 5
+TABLE_SIZE = 405  # tabella di un termoregolatore (vedi thermo.py)
 SV_REPLY_SIZE = 98  # lunghezza della risposta al comando SV (vista in cattura)  # indici per comando VS1, come il webserver
 SYNC_DELAY = 0.1  # pausa tra due comandi VS1 (s)
 
@@ -213,3 +214,28 @@ async def start_listener(
         sock.close()
         raise
     return transport  # type: ignore[return-value]
+
+
+async def read_table(
+    host: str, table: int, *, port: int = CMD_PORT, timeout: float = 3.0
+) -> bytes:
+    """Legge la tabella ``table`` di un termoregolatore (``CR<n>``): 405 byte + ``00 06``."""
+    reply = await _exchange(
+        host, f"CR{table}".encode("ascii"), port=port, timeout=timeout, size=TABLE_SIZE + 2
+    )
+    if len(reply) != TABLE_SIZE + 2 or reply[-1:] != ACK:
+        raise KblueRejectedError(f"{host}: risposta CR{table} non valida ({len(reply)} byte)")
+    return reply[:TABLE_SIZE]
+
+
+async def write_table(
+    host: str, table: int, data: bytes, *, port: int = CMD_PORT, timeout: float = 3.0
+) -> None:
+    """Scrive la tabella ``table`` (``CW<n>`` + 405 byte in un solo invio): risposta ``01 06``."""
+    if len(data) != TABLE_SIZE:
+        raise ValueError(f"la tabella deve essere di {TABLE_SIZE} byte")
+    reply = await _exchange(
+        host, f"CW{table}".encode("ascii") + data, port=port, timeout=timeout, size=2
+    )
+    if reply != b"\x01" + ACK:
+        raise KblueRejectedError(f"{host}: risposta CW{table} inattesa {reply!r}")
