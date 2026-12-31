@@ -40,7 +40,7 @@ class KblueClimate(KblueEntity, ClimateEntity):
     Caldo/freddo dipende dalla stagione del master (entita' *Stagione*), non dalla zona.
     """
 
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.AUTO]
     _attr_preset_modes = [PRESET_PROGRAM, PRESET_MANUAL]
     _attr_target_temperature_step = STEP
@@ -96,12 +96,12 @@ class KblueClimate(KblueEntity, ClimateEntity):
         self.async_write_ha_state()
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         value = self._value("temp")
         return value if isinstance(value, float) else None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         value = self._value("setpoint")
         return value if isinstance(value, float) else None
 
@@ -181,7 +181,7 @@ class KblueClimate(KblueEntity, ClimateEntity):
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         if preset_mode == PRESET_MANUAL:
             # manuale = setpoint manuale uguale a quello in uso, cosi' la temperatura non salta
-            current = self.target_temperature
+            current = self.native_target_temperature
             if current is None:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN, translation_key="preset_manual"

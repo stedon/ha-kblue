@@ -43,10 +43,6 @@ class KblueRejectedError(KblueError):
     """Il master non ha risposto con ACK."""
 
 
-class KblueBusyError(KblueRejectedError):
-    """Il master ha risposto ``00 06`` alla scrittura di una tabella (rifiuto, spesso transitorio)."""
-
-
 @dataclass(frozen=True, slots=True)
 class Event:
     """Variazione di stato/misura trasmessa da un master."""
@@ -234,14 +230,18 @@ async def read_table(
 
 async def write_table(
     host: str, table: int, data: bytes, *, port: int = CMD_PORT, timeout: float = 3.0
-) -> None:
-    """Scrive la tabella ``table`` (``CW<n>`` + 405 byte in un solo invio): risposta ``01 06``."""
+) -> int:
+    """Scrive la tabella ``table`` (``CW<n>`` + 405 byte in un solo invio).
+
+    Risposta ``01 06`` con le scritture del webserver (che riscrivono anche la coda della tabella),
+    ``00 06`` quando cambiano solo il setpoint manuale e il flag (byte 403/404): osservato in
+    cattura, la modifica e' comunque applicata. Restituisce il primo byte (0 o 1).
+    """
     if len(data) != TABLE_SIZE:
         raise ValueError(f"la tabella deve essere di {TABLE_SIZE} byte")
     reply = await _exchange(
         host, f"CW{table}".encode("ascii") + data, port=port, timeout=timeout, size=2
     )
-    if reply == b"\x00" + ACK:
-        raise KblueBusyError(f"{host}: CW{table} rifiutata dal master (risposta 00 06)")
-    if reply != b"\x01" + ACK:
+    if reply not in (b"\x00" + ACK, b"\x01" + ACK):
         raise KblueRejectedError(f"{host}: risposta CW{table} inattesa {reply!r}")
+    return reply[0]

@@ -32,7 +32,6 @@ from .protocol import (
     Event,
     EventListener,
     Heartbeat,
-    KblueBusyError,
     KblueError,
     encode_sync,
     query_version,
@@ -46,9 +45,10 @@ from .protocol import (
 # Il webserver non apre mai una connessione verso lo stesso master prima di ~0,05-0,10 s dalla
 # precedente (misurato nelle catture): il master la rifiuta se arriva troppo presto.
 CONN_GAP_S = 0.15
-# Il master puo' rispondere 00 06 (rifiuto) alla scrittura di una tabella: si rilegge e si riprova.
-TABLE_WRITE_ATTEMPTS = 4
-TABLE_RETRY_WAIT_S = 0.6  # attesa prima della rilettura, moltiplicata per il numero del tentativo
+# Alla scrittura di una tabella il master risponde 01 06 oppure 00 06 (anche con modifica applicata):
+# con 00 06 si verifica rileggendo la tabella, e solo se non e' cambiata si riprova.
+TABLE_WRITE_ATTEMPTS = 3
+TABLE_VERIFY_WAIT_S = 0.2
 HEARTBEAT_GAP_S = 35  # heartbeat ogni 10 s: oltre 3 mancanti il master e' stato riavviato/isolato
 
 
@@ -233,8 +233,6 @@ class KblueHub:
                 await asyncio.sleep(wait)
             try:
                 return await call(master, *args)
-            except KblueBusyError:
-                raise  # rifiuto del master: lo gestisce chi chiama (rilettura e nuovo tentativo)
             except KblueError:
                 if attempt == 2 or not retry:
                     raise
@@ -326,25 +324,27 @@ class KblueHub:
                         self.table_status[master] = f"tabella {table}: gia' aggiornata (tentativo {attempt})"
                         return
                     try:
-                        await self._paced(master, write_table, table, new)
-                    except KblueBusyError as err:
-                        self.table_status[master] = f"tabella {table}: rifiutata (tentativo {attempt})"
-                        _LOGGER.debug("%s, tentativo %d/%d", err, attempt, TABLE_WRITE_ATTEMPTS)
-                        if attempt == TABLE_WRITE_ATTEMPTS:
-                            raise KblueError(
-                                f"scrittura tabella {table}: {err} dopo {attempt} tentativi"
-                            ) from err
-                        await asyncio.sleep(TABLE_RETRY_WAIT_S * attempt)
-                        try:  # rilettura: la scrittura potrebbe essere stata applicata comunque
-                            data = await self._paced(master, read_table, table)
-                        except KblueError as err2:
-                            raise KblueError(f"rilettura tabella {table}: {err2}") from err2
-                        continue
+                        status = await self._paced(master, write_table, table, new)
                     except KblueError as err:
                         self.table_status[master] = f"tabella {table}: errore (tentativo {attempt})"
                         raise KblueError(f"scrittura tabella {table}: {err}") from err
-                    self.table_status[master] = f"tabella {table}: scritta (tentativo {attempt})"
-                    return
+                    if status == 1:
+                        self.table_status[master] = f"tabella {table}: scritta (tentativo {attempt})"
+                        return
+                    # 00 06: nelle catture la modifica risulta applicata; si verifica con una rilettura
+                    await asyncio.sleep(TABLE_VERIFY_WAIT_S)
+                    try:
+                        data = await self._paced(master, read_table, table)
+                    except KblueError as err:
+                        raise KblueError(f"rilettura tabella {table}: {err}") from err
+                    if data == new:
+                        self.table_status[master] = f"tabella {table}: scritta, verificata (tentativo {attempt})"
+                        return
+                self.table_status[master] = f"tabella {table}: non applicata ({TABLE_WRITE_ATTEMPTS} tentativi)"
+                raise KblueError(
+                    f"scrittura tabella {table}: il master non ha applicato la modifica "
+                    f"dopo {TABLE_WRITE_ATTEMPTS} tentativi"
+                )
         except KblueError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

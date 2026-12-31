@@ -349,10 +349,10 @@ def test_table_exchange():
     assert seen[0] == b"CR6" and seen[1] == b"CW6" + table and len(seen[1]) == 408
 
 
-def test_table_write_busy():
-    """Risposta ``00 06`` a CW: rifiuto distinto (KblueBusyError); ``01 06`` e' l'unico successo."""
+def test_table_write_status():
+    """CW: ``01 06`` e ``00 06`` sono entrambe applicate (si distinguono dal primo byte); il resto e' un errore."""
     table = bytes(405)
-    replies = [b"\x00\x06", b"\x01\x06", b"\x02\x06"]
+    replies = [b"\x00\x06", b"\x01\x06", b"\x02\x06", b"\x01\x15"]
 
     async def handler(reader, writer):
         await reader.read(1024)
@@ -364,19 +364,15 @@ def test_table_write_busy():
         server = await asyncio.start_server(handler, "127.0.0.1", 0)
         port = server.sockets[0].getsockname()[1]
         async with server:
-            try:
-                await protocol.write_table("127.0.0.1", 3, table, port=port)
-            except protocol.KblueBusyError:
-                pass
-            else:
-                raise AssertionError("00 06 non riconosciuto come rifiuto")
-            await protocol.write_table("127.0.0.1", 3, table, port=port)  # 01 06: ok
-            try:
-                await protocol.write_table("127.0.0.1", 3, table, port=port)
-            except protocol.KblueRejectedError as err:
-                assert not isinstance(err, protocol.KblueBusyError)
-            else:
-                raise AssertionError("risposta inattesa accettata")
+            assert await protocol.write_table("127.0.0.1", 3, table, port=port) == 0
+            assert await protocol.write_table("127.0.0.1", 3, table, port=port) == 1
+            for _ in range(2):  # stato sconosciuto o ACK mancante
+                try:
+                    await protocol.write_table("127.0.0.1", 3, table, port=port)
+                except protocol.KblueRejectedError:
+                    pass
+                else:
+                    raise AssertionError("risposta inattesa accettata")
 
     asyncio.run(run())
 

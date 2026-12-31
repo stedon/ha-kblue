@@ -1,6 +1,12 @@
 # Changelog
 
+## 0.5.4
+- **Setpoint: la risposta `00 06` del master non è un errore.** Dalla cattura con il traffico di Home Assistant risulta che il master risponde `00 06` (invece di `01 06`) alle scritture che cambiano solo setpoint e flag manuale, e le applica comunque. Prima venivano segnalate come errore pur avendo funzionato. Ora con `00 06` si rilegge la tabella per verificare (attesa 0,2 s); si riprova, fino a 3 tentativi, solo se la modifica non risulta applicata.
+- Compatibilità con Home Assistant 2027: i termostati usano `native_current_temperature`, `native_target_temperature` e `native_temperature_unit`; l'aggiornamento della versione firmware dei master non usa più `device_registry.async_get_device`.
+- `last_table_write` in diagnostica indica se la scrittura è stata confermata dal master o verificata con una rilettura.
+
 ## 0.5.3
+- *(Sostituita dalla 0.5.4: la gestione dei "rifiuti" era basata su un'ipotesi errata.)*
 - **Scrittura del setpoint più robusta**: se il master rifiuta la scrittura della tabella (risposta `00 06` invece di `01 06`), l'integrazione rilegge la tabella e riprova, fino a 4 tentativi con attesa crescente. Se la tabella contiene già il valore richiesto non scrive nulla.
 - Richieste ravvicinate di temperatura (per esempio più clic sulle frecce): conta solo l'ultima, le precedenti vengono scartate.
 - La diagnostica mostra l'esito dell'ultima scrittura di tabella per ogni master (`last_table_write`).

@@ -49,19 +49,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: KblueConfigEntry) -> boo
     entry.runtime_data = KblueRuntimeData(hub=hub, project=project)
 
     registry = dr.async_get(hass)
+    device_ids: dict[str, str] = {}  # ip del master -> id del dispositivo (senza ricerche nel registro)
     for master in project.masters:
-        registry.async_get_or_create(
+        device = registry.async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, master.ip)},
             name=f"Kblue {master.label}",
             manufacturer="Kblue",
             model="ETH master",
         )
+        device_ids[master.ip] = device.id
 
     def _update_version(hb: Heartbeat) -> None:
-        if device := registry.async_get_device(identifiers={(DOMAIN, hb.master)}):
+        if (device_id := device_ids.get(hb.master)) and (device := registry.async_get(device_id)):
             if device.sw_version != hb.version:
-                registry.async_update_device(device.id, sw_version=hb.version)
+                registry.async_update_device(device_id, sw_version=hb.version)
 
     entry.async_on_unload(hub.subscribe_heartbeat(_update_version))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
