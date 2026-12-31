@@ -233,9 +233,10 @@ async def write_table(
 ) -> int:
     """Scrive la tabella ``table`` (``CW<n>`` + 405 byte in un solo invio).
 
-    Risposta ``01 06`` con le scritture del webserver (che riscrivono anche la coda della tabella),
-    ``00 06`` quando cambiano solo il setpoint manuale e il flag (byte 403/404): osservato in
-    cattura, la modifica e' comunque applicata. Restituisce il primo byte (0 o 1).
+    Il primo byte della risposta dipende da cosa cambia, non da chi scrive (osservato in cattura):
+    ``00 06`` quando cambiano solo il setpoint manuale e il flag (byte 403/404), ``01 06`` quando
+    cambia anche altro (programmi o coda della tabella). In entrambi i casi la modifica e'
+    applicata. Restituisce il primo byte (0 o 1).
     """
     if len(data) != TABLE_SIZE:
         raise ValueError(f"la tabella deve essere di {TABLE_SIZE} byte")
