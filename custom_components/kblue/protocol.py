@@ -43,6 +43,10 @@ class KblueRejectedError(KblueError):
     """Il master non ha risposto con ACK."""
 
 
+class KblueBusyError(KblueRejectedError):
+    """Il master ha risposto ``00 06`` alla scrittura di una tabella (rifiuto, spesso transitorio)."""
+
+
 @dataclass(frozen=True, slots=True)
 class Event:
     """Variazione di stato/misura trasmessa da un master."""
@@ -237,5 +241,7 @@ async def write_table(
     reply = await _exchange(
         host, f"CW{table}".encode("ascii") + data, port=port, timeout=timeout, size=2
     )
+    if reply == b"\x00" + ACK:
+        raise KblueBusyError(f"{host}: CW{table} rifiutata dal master (risposta 00 06)")
     if reply != b"\x01" + ACK:
         raise KblueRejectedError(f"{host}: risposta CW{table} inattesa {reply!r}")

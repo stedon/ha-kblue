@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3
+- **Scrittura del setpoint più robusta**: se il master rifiuta la scrittura della tabella (risposta `00 06` invece di `01 06`), l'integrazione rilegge la tabella e riprova, fino a 4 tentativi con attesa crescente. Se la tabella contiene già il valore richiesto non scrive nulla.
+- Richieste ravvicinate di temperatura (per esempio più clic sulle frecce): conta solo l'ultima, le precedenti vengono scartate.
+- La diagnostica mostra l'esito dell'ultima scrittura di tabella per ogni master (`last_table_write`).
+- Causa dei rifiuti non confermata: la cattura non include il traffico di Home Assistant.
+
 ## 0.5.2
 - **Stagione unica per tutto l'impianto**: un solo selettore (dispositivo *Kblue ETHome*) scrive la stagione su tutti i master, quindi vale per tutti i termostati. Sostituisce i due selettori per master introdotti nella 0.5.0, che vengono rimossi automaticamente.
 - Se i master non concordano lo stato è sconosciuto e `kblue_seasons` mostra la stagione di ciascuno; se un master non risponde, la stagione viene scritta comunque sugli altri.

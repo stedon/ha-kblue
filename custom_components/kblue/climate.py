@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from homeassistant.components.climate import (
@@ -71,6 +72,8 @@ class KblueClimate(KblueEntity, ClimateEntity):
         self._cmd_on = _slot(obj.cmd, C_ON)
         self._cmd_auto = _slot(obj.cmd, C_AUTO)
         self._local: dict[str, Any] = {}  # valori assunti quando manca il ritorno UDP
+        self._set_seq = 0  # richieste ravvicinate: conta solo l'ultima
+        self._set_lock = asyncio.Lock()
 
     # --- valori -------------------------------------------------------------
     def _value(self, key: str) -> float | int | None:
@@ -151,10 +154,15 @@ class KblueClimate(KblueEntity, ClimateEntity):
                     translation_placeholders={"error": str(err)},
                 ) from err
 
-        await self._hub.async_update_table(self._master, self._table, modify)
-        # il master conferma con un broadcast; senza ritorno UDP il valore resta assunto
-        self._local.update(setpoint=float(temp), manual=1)
-        self.async_write_ha_state()
+        self._set_seq += 1
+        seq = self._set_seq
+        async with self._set_lock:
+            if seq != self._set_seq:  # una richiesta piu' recente e' gia' in coda: questa e' superata
+                return
+            await self._hub.async_update_table(self._master, self._table, modify)
+            # il master conferma con un broadcast; senza ritorno UDP il valore resta assunto
+            self._local.update(setpoint=float(temp), manual=1)
+            self.async_write_ha_state()
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         if self._cmd_on is None:

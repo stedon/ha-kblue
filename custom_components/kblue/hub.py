@@ -32,6 +32,7 @@ from .protocol import (
     Event,
     EventListener,
     Heartbeat,
+    KblueBusyError,
     KblueError,
     encode_sync,
     query_version,
@@ -45,6 +46,9 @@ from .protocol import (
 # Il webserver non apre mai una connessione verso lo stesso master prima di ~0,05-0,10 s dalla
 # precedente (misurato nelle catture): il master la rifiuta se arriva troppo presto.
 CONN_GAP_S = 0.15
+# Il master puo' rispondere 00 06 (rifiuto) alla scrittura di una tabella: si rilegge e si riprova.
+TABLE_WRITE_ATTEMPTS = 4
+TABLE_RETRY_WAIT_S = 0.6  # attesa prima della rilettura, moltiplicata per il numero del tentativo
 HEARTBEAT_GAP_S = 35  # heartbeat ogni 10 s: oltre 3 mancanti il master e' stato riavviato/isolato
 
 
@@ -63,6 +67,7 @@ class KblueHub:
         self._full_sync: int = options.get(OPT_FULL_SYNC_INTERVAL, DEFAULT_FULL_SYNC_INTERVAL)
         self.serials: dict[str, str] = {}
         self.sync_status: dict[str, str] = {}
+        self.table_status: dict[str, str] = {}  # ultimo esito di scrittura tabella, per master
         self._sync_warned: set[str] = set()
         self._last_hb: dict[str, float] = {}
         self._sync_tasks: dict[str, asyncio.Task[None]] = {}
@@ -228,6 +233,8 @@ class KblueHub:
                 await asyncio.sleep(wait)
             try:
                 return await call(master, *args)
+            except KblueBusyError:
+                raise  # rifiuto del master: lo gestisce chi chiama (rilettura e nuovo tentativo)
             except KblueError:
                 if attempt == 2 or not retry:
                     raise
@@ -313,11 +320,31 @@ class KblueHub:
                     data = await self._paced(master, read_table, table)
                 except KblueError as err:
                     raise KblueError(f"lettura tabella {table}: {err}") from err
-                new = modify(data)
-                try:
-                    await self._paced(master, write_table, table, new)
-                except KblueError as err:
-                    raise KblueError(f"scrittura tabella {table}: {err}") from err
+                for attempt in range(1, TABLE_WRITE_ATTEMPTS + 1):
+                    new = modify(data)
+                    if new == data:  # il master ha gia' questo contenuto: niente da scrivere
+                        self.table_status[master] = f"tabella {table}: gia' aggiornata (tentativo {attempt})"
+                        return
+                    try:
+                        await self._paced(master, write_table, table, new)
+                    except KblueBusyError as err:
+                        self.table_status[master] = f"tabella {table}: rifiutata (tentativo {attempt})"
+                        _LOGGER.debug("%s, tentativo %d/%d", err, attempt, TABLE_WRITE_ATTEMPTS)
+                        if attempt == TABLE_WRITE_ATTEMPTS:
+                            raise KblueError(
+                                f"scrittura tabella {table}: {err} dopo {attempt} tentativi"
+                            ) from err
+                        await asyncio.sleep(TABLE_RETRY_WAIT_S * attempt)
+                        try:  # rilettura: la scrittura potrebbe essere stata applicata comunque
+                            data = await self._paced(master, read_table, table)
+                        except KblueError as err2:
+                            raise KblueError(f"rilettura tabella {table}: {err2}") from err2
+                        continue
+                    except KblueError as err:
+                        self.table_status[master] = f"tabella {table}: errore (tentativo {attempt})"
+                        raise KblueError(f"scrittura tabella {table}: {err}") from err
+                    self.table_status[master] = f"tabella {table}: scritta (tentativo {attempt})"
+                    return
         except KblueError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
