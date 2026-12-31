@@ -4,13 +4,13 @@
 
 **Control your Kblue home-automation system straight from the masters, bypassing the ETH-WEB webserver.**
 
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5) ![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-green) ![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5) ![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-green) ![Version](https://img.shields.io/badge/version-0.5.4-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 English · [Italiano](README.md)
 
 </div>
 
-> ⚠️ **Unofficial project**, not affiliated with Kblue srl. The protocol was reverse-engineered from network captures of a real installation. Use at your own risk and keep the masters on a protected network.
+> ⚠️ **Unofficial project, no warranty.** Not affiliated with Kblue srl. It controls lights, shutters and heating: **do not use it for safety functions** (fire protection, alarms, frost protection) and use it at your own risk. Read the [legal notes](#legal-notes).
 
 ## Why
 The ETH-WEB webserver is a single point of failure with extra latency and no native Home Assistant support. This integration talks **directly to the ETH-MY88 masters**: local, push-based, no cloud.
@@ -76,3 +76,22 @@ A stuck temperature: make sure UDP broadcasts arrive (the periodic refresh needs
 Editing thermostat programs, real energy counters, separate PyPI protocol library, dimmers/RGB/scenes.
 
 Known limit: some plant functions stay with the webserver, e.g. the periodic renewal of *load control*; keep it powered if you use it.
+
+## Legal notes
+
+**No affiliation.** Independent project: not affiliated with, sponsored or endorsed by Kblue srl. "Kblue", "ETHome" and "ETHstudio" are trademarks of their respective owners, used only to indicate compatibility. The protocol was derived from the network traffic of an installation owned by the author, for interoperability. The repository contains no Kblue software, firmware or documentation.
+
+**No warranty, no liability.** The software is provided "as is" (see [LICENSE](LICENSE)) and you use it at your own risk. To the extent permitted by law, the author is not liable for damage to people, property or the installation, nor for malfunctions, unexpected costs or consumption, or loss of data or warranty.
+
+**What you should know before using it**
+- **It controls real devices.** It switches lights, moves shutters, changes temperatures and the heating season. A mistake has real effects at home.
+- **It is not a safety system.** Do not make fire protection, alarms, frost protection or anything that must always work depend on it: it can stop working without warning. Those functions need an independent system.
+- **It writes to the masters.** It can change how your installation behaves. Keep a copy of your project and check the result.
+- **Energy and power values are indicative**, not certified measurements: do not use them for billing.
+- **Warranty and support.** Using it may not be covered by the manufacturer or installer: ask them first.
+- **Your network is your responsibility.** The masters have no authentication: keep them on an isolated network.
+
+By installing the integration you accept these conditions.
+
+## License
+[MIT](LICENSE). Copyright (c) 2026 stedon.

@@ -7,13 +7,13 @@
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5)
 ![IoT class](https://img.shields.io/badge/IoT%20class-local%20push-green)
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.5.4-blue) ![Licenza](https://img.shields.io/badge/licenza-MIT-lightgrey)
 
 [English](README.en.md) · Italiano
 
 </div>
 
-> ⚠️ **Progetto non ufficiale**, non affiliato a Kblue srl. Il protocollo è stato ricavato per analisi del traffico di rete sul proprio impianto. Usalo a tuo rischio e tieni i master in una rete protetta.
+> ⚠️ **Progetto non ufficiale e senza garanzie.** Non è affiliato a Kblue srl. Comanda luci, tapparelle e riscaldamento: **non usarlo per funzioni di sicurezza** (antincendio, allarmi, antigelo) e usalo a tuo rischio. Leggi le [note legali](#note-legali).
 
 ## Perché
 Il webserver ETH-WEB è comodo ma è un anello in più: un singolo punto di guasto, latenza aggiuntiva e nessuna integrazione nativa con Home Assistant. Questa integrazione parla **direttamente con i master ETH-MY88**, in locale, in push, senza cloud.
@@ -164,5 +164,21 @@ Dettagli ed esempi di frame: `tests/test_core.py`.
 - [ ] Pacchetto PyPI separato per il protocollo
 - [ ] Dimmer, RGB, scenari
 
+## Note legali
+
+**Non affiliazione.** Progetto indipendente: non è affiliato, sponsorizzato né approvato da Kblue srl. «Kblue», «ETHome» e «ETHstudio» sono marchi dei rispettivi proprietari, citati solo per indicare la compatibilità. Il protocollo è stato ricavato dal traffico di rete di un impianto dell'autore, a fini di interoperabilità. Il repository non contiene software, firmware o documentazione di Kblue.
+
+**Nessuna garanzia, nessuna responsabilità.** Il software è fornito «così com'è» (vedi [LICENSE](LICENSE)) e lo usi a tuo rischio. Nei limiti consentiti dalla legge, l'autore non risponde di danni a persone, cose o impianto, né di malfunzionamenti, costi o consumi imprevisti, perdita di dati o di garanzia.
+
+**Cosa devi sapere prima di usarlo**
+- **Comanda dispositivi veri.** Accende luci, muove tapparelle, cambia temperature e stagione del riscaldamento. Un errore ha effetti reali in casa.
+- **Non è un sistema di sicurezza.** Non farci dipendere antincendio, allarmi, antigelo o altro che deve funzionare sempre: può smettere di funzionare senza avviso. Per queste funzioni serve un sistema indipendente.
+- **Scrive nei master.** Può alterare il funzionamento dell'impianto. Fai una copia del progetto e controlla il risultato.
+- **Energia e potenza sono valori indicativi**, non misure certificate: non usarli per la fatturazione.
+- **Garanzia e assistenza.** L'uso potrebbe non essere coperto dal produttore o dall'installatore: chiedi prima.
+- **La rete è una tua responsabilità.** I master non hanno autenticazione: tienili in una rete isolata.
+
+Installando l'integrazione accetti queste condizioni.
+
 ## Licenza
-Da definire dal proprietario del repository (es. MIT).
+[MIT](LICENSE). Copyright (c) 2026 stedon.
