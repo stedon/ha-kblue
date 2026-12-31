@@ -147,7 +147,7 @@
       "message": "Questo termostato non ha un comando per questa azione nel progetto."
     },
     "preset_manual": {
-      "message": "La modalità manuale si attiva impostando una temperatura. Usa 'Programma' per tornare al programma."
+      "message": "La modalità manuale parte dal setpoint in uso, che non è ancora noto. Imposta direttamente una temperatura."
     }
   },
   "entity": {

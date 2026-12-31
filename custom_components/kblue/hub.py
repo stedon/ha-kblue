@@ -42,6 +42,9 @@ from .protocol import (
     write_table,
 )
 
+# Il webserver non apre mai una connessione verso lo stesso master prima di ~0,05-0,10 s dalla
+# precedente (misurato nelle catture): il master la rifiuta se arriva troppo presto.
+CONN_GAP_S = 0.15
 HEARTBEAT_GAP_S = 35  # heartbeat ogni 10 s: oltre 3 mancanti il master e' stato riavviato/isolato
 
 
@@ -63,6 +66,7 @@ class KblueHub:
         self._sync_warned: set[str] = set()
         self._last_hb: dict[str, float] = {}
         self._sync_tasks: dict[str, asyncio.Task[None]] = {}
+        self._last_conn: dict[str, float] = {}
         self._unsub_sync: list[CALLBACK_TYPE] = []
         self.values: dict[tuple[str, int], float | int] = {}
         self.last_seen: dict[str, float] = {}
@@ -213,6 +217,25 @@ class KblueHub:
         else:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
+    async def _paced(self, master: str, call: Callable[..., Any], *args: Any, retry: bool = True) -> Any:
+        """Esegue ``call(master, *args)`` (una connessione TCP) rispettando la pausa minima.
+
+        Da chiamare con il blocco del master gia' acquisito. Un solo nuovo tentativo.
+        """
+        for attempt in (1, 2):
+            wait = self._last_conn.get(master, 0.0) + CONN_GAP_S - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            try:
+                return await call(master, *args)
+            except KblueError:
+                if attempt == 2 or not retry:
+                    raise
+                _LOGGER.debug("Connessione a %s fallita, nuovo tentativo", master)
+                await asyncio.sleep(0.3)
+            finally:
+                self._last_conn[master] = time.monotonic()
+
     # --- sincronizzazione (lettura forzata con VS1) -----------------------
     async def async_sync(self, master: str, *, slow: bool = False) -> None:
         """Chiede al master di ritrasmettere il valore corrente degli indici usati.
@@ -226,7 +249,7 @@ class KblueHub:
         for payload in encode_sync(indices):
             try:
                 async with self._locks[master]:  # rilasciato tra un comando e l'altro
-                    await send_raw(master, payload)
+                    await self._paced(master, send_raw, payload, retry=False)
             except KblueError as err:
                 self.sync_status[master] = f"errore: {err}"
                 if master not in self._sync_warned:
@@ -265,7 +288,7 @@ class KblueHub:
         async def one(master: str) -> None:
             try:
                 async with self._locks[master]:
-                    info = await query_version(master)
+                    info = await self._paced(master, query_version, retry=False)
                 self.versions.setdefault(master, info.firmware)
                 self.serials[master] = info.serial
                 self._check_crc(master, info.crc)
@@ -286,8 +309,15 @@ class KblueHub:
         """
         try:
             async with self._locks[master]:
-                data = await read_table(master, table)
-                await write_table(master, table, modify(data))
+                try:
+                    data = await self._paced(master, read_table, table)
+                except KblueError as err:
+                    raise KblueError(f"lettura tabella {table}: {err}") from err
+                new = modify(data)
+                try:
+                    await self._paced(master, write_table, table, new)
+                except KblueError as err:
+                    raise KblueError(f"scrittura tabella {table}: {err}") from err
         except KblueError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
@@ -298,11 +328,7 @@ class KblueHub:
     async def async_command(self, master: str, var: int, value: int) -> None:
         try:
             async with self._locks[master]:
-                try:
-                    await send_command(master, var, value)
-                except KblueError:
-                    await asyncio.sleep(0.3)  # un solo nuovo tentativo
-                    await send_command(master, var, value)
+                await self._paced(master, send_command, var, value)
         except KblueError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

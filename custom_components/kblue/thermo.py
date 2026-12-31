@@ -27,6 +27,8 @@ MANUAL_SETPOINT = 403
 FLAGS = 404
 MANUAL_BIT = 0x40
 
+SEASONS = {1: "summer", 2: "winter", 3: "vacation"}  # variabile stagione del master
+
 MIN_TEMP = 5.0
 MAX_TEMP = 35.0
 STEP = 0.5

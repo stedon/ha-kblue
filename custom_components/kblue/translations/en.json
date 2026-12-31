@@ -147,7 +147,7 @@
       "message": "This thermostat has no command for this action in the project."
     },
     "preset_manual": {
-      "message": "Manual mode starts by setting a temperature. Use 'Program' to go back to the schedule."
+      "message": "Manual mode starts from the current setpoint, which is not known yet. Set a temperature instead."
     }
   },
   "entity": {

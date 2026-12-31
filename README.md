@@ -41,7 +41,7 @@ flowchart LR
 | Rilettura forzata degli stati | `button` (per master) | ✅ |
 | Luci dimmerabili con driver a pulsante | `light` con luminosità stimata | 🧪 nuovo, da validare |
 | Termostati: temperatura, setpoint manuale, on/off, ritorno al programma | `climate` (una per zona) | 🧪 nuovo, da validare |
-| Stagione del master (estate / inverno / vacanza) | `select` (una per master) | ✅ |
+| Stagione dell'impianto (estate / inverno / vacanza), su tutti i master | `select` (una sola) | ✅ |
 | Dimmer, RGB, allarmi, scenari | — | non ancora |
 
 \* il master dà solo un impulso da 1 s: la posizione non è nota. Lo stato (aperto/chiuso/in movimento) è dedotto da un tempo di corsa configurabile per ogni scuro.
@@ -92,8 +92,8 @@ Ogni zona termoregolata diventa un'entità `climate`:
 - **Temperatura** e **setpoint attivo** in tempo reale.
 - **Acceso / spento** (`off` / `auto`; acceso = segue il programma o il setpoint manuale).
 - **Imposta temperatura**: avvia la modalità manuale al valore scelto (passo 0,5 °C, 5–30 °C). L'integrazione legge la tabella della zona dal master, cambia solo il setpoint manuale e la riscrive, come fa il webserver.
-- **Modalità** *Programma* / *Manuale*: *Programma* riporta la zona al programma orario; *Manuale* si attiva impostando una temperatura.
-- La **stagione** (estate, inverno, vacanza) è una sola per master e vale per tutte le sue zone: si cambia dall'entità *Stagione*, non dal termostato.
+- **Modalità** *Programma* / *Manuale*: *Programma* riporta la zona al programma orario; *Manuale* parte dal setpoint in uso (la temperatura non salta), oppure si attiva impostando una temperatura.
+- La **stagione** (estate, inverno, vacanza) è **una sola per tutto l'impianto**: l'entità *Stagione* (dispositivo *Kblue ETHome*) la scrive su tutti i master, quindi vale per tutti i termostati. Se i master non concordano (per esempio uno è stato cambiato dal webserver), lo stato è sconosciuto e gli attributi `kblue_seasons` mostrano la stagione di ciascuno. Aggiungila a una dashboard o a un'area per averla a portata di mano. La stagione in corso del master di una zona compare anche tra gli attributi del termostato (`kblue_season`).
 - Gli attributi `kblue_output_a` e `kblue_output_b` mostrano le due uscite del termoregolatore; non so ancora quale sia caldo e quale freddo, quindi non viene mostrata l'azione in corso.
 
 I programmi settimanali (fasce orarie per stagione) sono già decodificati nel codice, ma non ancora modificabili da Home Assistant.

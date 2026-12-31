@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.2
+- **Stagione unica per tutto l'impianto**: un solo selettore (dispositivo *Kblue ETHome*) scrive la stagione su tutti i master, quindi vale per tutti i termostati. Sostituisce i due selettori per master introdotti nella 0.5.0, che vengono rimossi automaticamente.
+- Se i master non concordano lo stato è sconosciuto e `kblue_seasons` mostra la stagione di ciascuno; se un master non risponde, la stagione viene scritta comunque sugli altri.
+
+## 0.5.1
+- **Pausa minima tra connessioni allo stesso master** (0,15 s) e un nuovo tentativo: il master rifiuta una connessione che arriva subito dopo la precedente, e l'impostazione del setpoint (lettura e scrittura della tabella di seguito) poteva fallire con "connessione rifiutata". Il webserver non apre mai due connessioni a meno di ~0,05 s.
+- L'errore indica se è fallita la lettura o la scrittura della tabella.
+- Termostato: la modalità **Manuale** si può scegliere dalla scheda e parte dal setpoint in uso.
+- Il termostato mostra la stagione in corso (`kblue_season`).
+
 ## 0.5.0
 - **Termostati (`climate`)**: una entità per zona con temperatura, setpoint attivo, acceso/spento, modalità Programma/Manuale e impostazione della temperatura (manuale, passo 0,5 °C). Il setpoint modifica solo il proprio campo nella tabella della zona.
 - **Stagione**: nuovo selettore per master (estate / inverno / vacanza).

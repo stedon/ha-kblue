@@ -18,7 +18,7 @@ from . import KblueConfigEntry
 from .const import DOMAIN
 from .entity import KblueEntity, object_override
 from .project import KEY_THERMOSTAT, KObject
-from .thermo import MAX_TEMP, MIN_TEMP, STEP, ThermoError, ThermoTable
+from .thermo import MAX_TEMP, MIN_TEMP, SEASONS, STEP, ThermoError, ThermoTable
 
 PRESET_PROGRAM = "program"
 PRESET_MANUAL = "manual"
@@ -119,7 +119,9 @@ class KblueClimate(KblueEntity, ClimateEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Uscite del termoregolatore (significato caldo/freddo da verificare sull'impianto)."""
+        season = self._value("season")
         return {
+            "kblue_season": SEASONS.get(int(season)) if season is not None else None,
             "kblue_table": self._table,
             "kblue_output_a": self._value("out_a"),
             "kblue_output_b": self._value("out_b"),
@@ -170,8 +172,14 @@ class KblueClimate(KblueEntity, ClimateEntity):
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         if preset_mode == PRESET_MANUAL:
-            # la modalita' manuale si attiva impostando una temperatura
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="preset_manual")
+            # manuale = setpoint manuale uguale a quello in uso, cosi' la temperatura non salta
+            current = self.target_temperature
+            if current is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="preset_manual"
+                )
+            await self.async_set_temperature(temperature=current)
+            return
         if self._cmd_auto is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_command")
         await self._hub.async_command(self._master, self._cmd_auto, 0)  # torna al programma
